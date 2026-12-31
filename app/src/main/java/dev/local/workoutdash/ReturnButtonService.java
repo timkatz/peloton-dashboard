@@ -12,19 +12,36 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.IBinder;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Small draggable button that brings the dashboard back from any app. */
+/** Small draggable button that brings the dashboard back from any app, with the player under it. */
 public class ReturnButtonService extends Service {
     private static ReturnButtonService running;
     private static boolean dashboardVisible;
     private WindowManager wm;
-    private TextView button;
+    private static SidePlayer player;
+    private static String title = "";
+    private static boolean playing;
+    private LinearLayout box, controls;
+    private TextView button, name, back, next;
+    private ImageView toggle;
+    private final Runnable dim = () -> { if (box != null) box.animate().alpha(0.5f).setDuration(600); };
+
+    /** What Audible or Spotify is doing, or null when neither is open. */
+    static void setAudio(SidePlayer from, String what, boolean on) {
+        player = from;
+        title = what;
+        playing = on;
+        if (running != null) running.refresh();
+    }
 
     static void start(Context c) {
         if (!Settings.canDrawOverlays(c)) return;
@@ -59,7 +76,37 @@ public class ReturnButtonService extends Service {
     }
 
     private void refresh() {
-        if (button != null) button.setVisibility(dashboardVisible ? View.GONE : View.VISIBLE);
+        if (box == null) return;
+        int show = dashboardVisible ? View.GONE : View.VISIBLE;
+        if (box.getVisibility() != show) { box.setVisibility(show); wake(); }
+        controls.setVisibility(player == null ? View.GONE : View.VISIBLE);
+        if (player == null) return;
+        if (!title.contentEquals(name.getText())) name.setText(title);
+        toggle.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
+        back.setText(player.backLabel());
+        next.setText(player.nextLabel());
+    }
+
+    /** Clear while in use, then half see-through so it does not get in the way of a film. */
+    private void wake() {
+        box.removeCallbacks(dim);
+        box.animate().cancel();
+        box.setAlpha(1f);
+        box.postDelayed(dim, 6000);
+    }
+
+    private void act(String what) {
+        wake();
+        if (player != null) player.act(what);
+    }
+
+    private TextView key(String what) {
+        TextView t = new TextView(this);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(15);
+        t.setGravity(Gravity.CENTER);
+        t.setOnClickListener(v -> act(what));
+        return t;
     }
 
     private void addButton() {
@@ -70,10 +117,34 @@ public class ReturnButtonService extends Service {
         button.setTextColor(Color.WHITE);
         button.setTextSize(16);
         button.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+        button.setGravity(Gravity.CENTER);
+        name = new TextView(this);
+        name.setTextColor(0xCCFFFFFF);
+        name.setTextSize(13);
+        name.setSingleLine();
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        name.setPadding((int) (12 * d), 0, (int) (12 * d), 0);
+        back = key("back");
+        next = key("next");
+        toggle = new ImageView(this);
+        toggle.setScaleType(ImageView.ScaleType.CENTER);
+        toggle.setOnClickListener(v -> act("toggle"));
+        LinearLayout keys = new LinearLayout(this);
+        int size = (int) (52 * d);
+        for (View v : new View[] { back, toggle, next }) keys.addView(v, new LinearLayout.LayoutParams(size, size));
+        controls = new LinearLayout(this);
+        controls.setOrientation(LinearLayout.VERTICAL);
+        controls.addView(name, new LinearLayout.LayoutParams(size * 3, -2));
+        controls.addView(keys);
+        // Narrow and stacked, so it stays clear of the lock keypad in the middle of the screen.
+        box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(button, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(controls);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xCC1F5A3A);
+        bg.setColor(0xE61E1E25);
         bg.setCornerRadius(14 * d);
-        button.setBackground(bg);
+        box.setBackground(bg);
 
         int type = Build.VERSION.SDK_INT >= 26
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -90,10 +161,10 @@ public class ReturnButtonService extends Service {
             @Override public boolean onTouch(View v, MotionEvent e) {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
-                        downY = e.getRawY(); startY = lp.y; moved = false; return true;
+                        wake(); downY = e.getRawY(); startY = lp.y; moved = false; return true;
                     case MotionEvent.ACTION_MOVE:
                         if (Math.abs(e.getRawY() - downY) > slop) moved = true;
-                        if (moved) { lp.y = startY + (int) (e.getRawY() - downY); wm.updateViewLayout(v, lp); }
+                        if (moved) { lp.y = startY + (int) (e.getRawY() - downY); wm.updateViewLayout(box, lp); }
                         return true;
                     case MotionEvent.ACTION_UP:
                         if (!moved) v.performClick();
@@ -104,11 +175,12 @@ public class ReturnButtonService extends Service {
         });
         button.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
-        wm.addView(button, lp);
+        wm.addView(box, lp);
+        wake();
     }
 
     @Override public void onDestroy() {
-        if (button != null) wm.removeView(button);
+        if (box != null) { box.removeCallbacks(dim); wm.removeView(box); }
         if (running == this) running = null;
         super.onDestroy();
     }

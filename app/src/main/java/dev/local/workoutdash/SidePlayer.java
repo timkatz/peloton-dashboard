@@ -63,6 +63,9 @@ final class SidePlayer {
 
     static boolean owns(String u) { return u.startsWith(AUDIBLE) || u.startsWith(SPOTIFY); }
 
+    String backLabel() { return spotify() ? "Back" : "\u221230"; }
+    String nextLabel() { return spotify() ? "Next" : "+30"; }
+
     boolean isOpen() { return open; }
 
     String now() { return now; }
@@ -113,6 +116,7 @@ final class SidePlayer {
         state = NOTHING;
         art = "";
         now = "{\"open\":false}";
+        ReturnButtonService.setAudio(null, "", false);
         host.changed();
     }
 
@@ -197,14 +201,14 @@ final class SidePlayer {
         words.addView(title);
         words.addView(author);
         pill.addView(words, new LinearLayout.LayoutParams(dp(210), -2));
-        pill.addView(key(spotify() ? "Back" : "\u221230", 0, x -> act("back")));
+        pill.addView(key(backLabel(), 0, x -> act("back")));
         toggle = new ImageView(activity);
         toggle.setImageResource(R.drawable.ic_play);
         toggle.setScaleType(ImageView.ScaleType.CENTER);
         toggle.setBackground(ripple(0x3DFFFFFF, 28));
         toggle.setOnClickListener(x -> act("toggle"));
         pill.addView(toggle, new LinearLayout.LayoutParams(dp(56), dp(56)));
-        pill.addView(key(spotify() ? "Next" : "+30", 0, x -> act("next")));
+        pill.addView(key(nextLabel(), 0, x -> act("next")));
         // The cover and the title open the full panel again.
         cover.setOnClickListener(x -> show(null));
         words.setOnClickListener(x -> show(null));
@@ -278,6 +282,7 @@ final class SidePlayer {
             now = new JSONObject().put("open", true).put("app", spotify() ? "spotify" : "audible").put("playing", next == PLAYING)
                 .put("title", t).put("author", by).put("art", a).toString();
         } catch (JSONException ignored) { }
+        ReturnButtonService.setAudio(this, t, next == PLAYING);
         if (started) hide();
     }
 

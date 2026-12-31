@@ -111,7 +111,7 @@ adb uninstall dev.local.workoutdash
 
 - **Come back from any app:** tap the floating **Dashboard** button on the left edge. Drag it up or down to move it.
 - **Leave a video or website:** tap **Close**. Over a video the buttons fade after a few seconds; tap anywhere to bring them back.
-- **Audiobook or music under a video:** open Audible or Spotify from the dock, sign in and start playing. The panel tucks away by itself and leaves a small player; tap its cover to open the panel again. Then pick a video. Videos start muted.
+- **Audiobook or music under a video:** open Audible or Spotify from the dock, sign in and start playing. The panel tucks away by itself and leaves a small player; tap its cover to open the panel again. Then pick a video. Videos start muted. In Peloton, Netflix and other apps, the same controls sit under the floating **Dashboard** button.
 - **Start:** choose **Walk** or **Run** at the top right, tap **Start**, then choose Just Run in Peloton. The dashboard's timer starts when you tap.
 - **Finish:** come back to the dashboard and tap **Finish**. Fix the minutes if they are off, add the miles from Peloton's bar if you like, and save.
 
