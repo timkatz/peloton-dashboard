@@ -195,7 +195,7 @@
           </div>
           {#if companion.trouble}<p>{companion.trouble}</p>{/if}
         {:else}
-          <form class="row" onsubmit={(e) => { e.preventDefault(); void pair(); }}><input type="text" placeholder="Address, like 192.168.1.20:8795" autocapitalize="off" bind:value={address} /><input class="code" type="text" inputmode="numeric" maxlength="6" placeholder="Code" bind:value={code} /><button class="plain" disabled={pairing || !address.trim() || code.trim().length !== 6}>{pairing ? "Trying…" : "Connect"}</button></form>
+          <form class="row" onsubmit={(e) => { e.preventDefault(); void pair(); }}><input type="text" placeholder="Address, like 192.168.1.20" autocapitalize="off" bind:value={address} /><input class="code" type="text" inputmode="numeric" maxlength="6" placeholder="Code" bind:value={code} /><button class="plain" disabled={pairing || !address.trim() || code.trim().length !== 6}>{pairing ? "Trying…" : "Connect"}</button></form>
           {#if said}<p>{said}</p>{/if}
         {/if}
         <p>The companion is a small server you run at home. It keeps a copy of everyone's workouts and shows them on your phone. In the companion, tap Tablets to get a code.</p>

@@ -28,7 +28,8 @@ services:
       retries: 3
       start_period: 10s
 
-  # Puts the page at http://peloton.<your tailnet>.ts.net. Never give the companion host
+  # Puts the page at https://peloton.<your tailnet>.ts.net (needs HTTPS turned on in Tailscale;
+  # without it, http still works). Never give the companion host
   # networking: this would then take over the host's own Tailscale.
   tailscale:
     profiles: [tailscale]
@@ -69,5 +70,6 @@ services:
         tailscale up --reset $${TS_AUTHKEY:+--authkey=$$TS_AUTHKEY} --hostname=$$TS_NAME --accept-dns=true --netfilter-mode=off
         tailscale serve reset || true
         tailscale serve --bg --http=80 http://127.0.0.1:8787
+        timeout 20 tailscale serve --bg --https=443 http://127.0.0.1:8787 || echo "https is off in Tailscale; http works"
         wait
       '

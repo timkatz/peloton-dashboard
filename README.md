@@ -175,7 +175,7 @@ Open `http://localhost:8794` on that computer. To connect the Peloton:
 2. On the Peloton, open **Settings > Companion**.
 3. Type the computer's home network address with `:8795` after it, then the code.
 
-**On your phone:** the page has no sign-in, so keep it on a private network. With [Tailscale](https://tailscale.com), run `docker compose --profile tailscale up -d --build`, then `docker compose logs tailscale` and open the link it shows. The page is then at `http://peloton.<your tailnet>.ts.net`. In Safari, Share > Add to Home Screen makes it look like an app.
+**On your phone:** the page has no sign-in, so keep it on a private network. With [Tailscale](https://tailscale.com), run `docker compose --profile tailscale up -d --build`, then `docker compose logs tailscale` and open the link it shows. The page is then at `https://peloton.<your tailnet>.ts.net` (turn on HTTPS certificates in Tailscale's DNS settings, or use `http://`). The Peloton itself always uses the home network address, not this one. In Safari, Share > Add to Home Screen makes it look like an app.
 
 **Your data** is one SQLite file, `data/companion.db`. Once a day the companion makes a checked copy in `data-backups` and keeps the newest 30. Set `COMPANION_BACKUPS` in `.env` to a folder on another disk. To go back to a copy:
 

@@ -94,10 +94,11 @@ export async function sync() {
   busy = false;
 }
 export async function connect(address: string, code: string): Promise<string | null> {
-  const url = (/^https?:\/\//.test(address.trim()) ? "" : "http://") + address.trim().replace(/\/+$/, "");
+  let url = (/^https?:\/\//.test(address.trim()) ? "" : "http://") + address.trim().replace(/\/+$/, "");
+  if (/^http:\/\/[^/:]+$/.test(url)) url += ":8795";
   const { status, text } = await post(`${url}/pair`, "", { code: code.trim(), name: "Peloton tablet" });
   if (status === 403) return "That code didn't work. Make a new one.";
-  if (status !== 200) return "Nothing answered at that address.";
+  if (status !== 200) return `Nothing answered at ${url.replace("http://", "")}. Check every number.`;
   try { companion.key = JSON.parse(text).key; } catch { return "That isn't the companion."; }
   companion.url = url;
   put("companion", { url, key: companion.key });
