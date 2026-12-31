@@ -4,17 +4,14 @@ import android.os.Build;
 
 /** Everything that differs between machines lives here. */
 final class DeviceProfile {
-    final String startLabel;
+    /** "tread" offers walks and runs. Anything not checked yet is "other" and just says workout. */
+    final String kind;
 
-    private DeviceProfile(String startLabel) {
-        this.startLabel = startLabel;
+    private DeviceProfile(String kind) {
+        this.kind = kind;
     }
 
     static DeviceProfile current() {
-        if ("PLTN-TTR01".equals(Build.MODEL)) {
-            return new DeviceProfile("Start walk");
-        }
-        // The Bike has not been checked yet, so stay generic.
-        return new DeviceProfile("Start workout");
+        return new DeviceProfile("PLTN-TTR01".equals(Build.MODEL) ? "tread" : "other");
     }
 }

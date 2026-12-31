@@ -1,11 +1,16 @@
 // Everything the user can change, kept on the tablet.
+import type { Mode, Workout } from "./activity";
 import { clockStyle } from "./format";
+import { isTread, native } from "./native";
 import { patternById, tintById } from "./wallpapers";
 
 export const WIDGETS = [
   { id: "start", name: "Start workout" },
   { id: "heart", name: "Heart rate" },
-  { id: "timer", name: "Timer" },
+  { id: "goal", name: "Weekly goal" },
+  { id: "streak", name: "Streak" },
+  { id: "trend", name: "This week" },
+  { id: "cheer", name: "Motivation" },
   { id: "weather", name: "Weather" },
   { id: "analog", name: "Clock" },
   { id: "date", name: "Date" },
@@ -17,9 +22,14 @@ const initial = {
   pattern: "folds",
   glass: "standard",
   clock24: false,
-  widgets: ["start", "heart", "timer", "weather"] as WidgetId[],
+  widgets: ["start", "goal", "streak", "heart", "weather"] as WidgetId[],
   dock: ["com.peloton.activity", "site:audible", "site:spotify", "site:youtube", "com.netflix.mediaclient", "site:plex", "org.mozilla.firefox"],
-  group: 0,
+  mode: (isTread ? "walk" : "workout") as Mode,
+  /** The video category last used in each mode. */
+  groups: {} as Partial<Record<Mode, number>>,
+  /** Minutes a week. */
+  goal: 150,
+  streak: "days" as "days" | "weeks",
   idleSeconds: 300,
   face: "landscape",
   faces: {} as Record<string, { tint?: string; font?: string; options: Record<string, string> }>,
@@ -28,7 +38,12 @@ const initial = {
 };
 
 function load(): typeof initial {
-  try { return { ...initial, ...JSON.parse(localStorage.getItem("dash") ?? "{}") }; } catch { return initial; }
+  try {
+    const kept = JSON.parse(localStorage.getItem("dash") ?? "{}");
+    // Version 0.2 had a timer and no goals.
+    if (kept.widgets?.includes("timer")) kept.widgets = kept.widgets.flatMap((w: string) => (w === "timer" ? ["goal", "streak"] : [w]));
+    return { ...initial, ...kept };
+  } catch { return initial; }
 }
 export const prefs = $state(load());
 export function save() {
@@ -39,21 +54,57 @@ clockStyle.hour24 = prefs.clock24;
 
 export const look = () => ({ tint: tintById(prefs.tint), pattern: patternById(prefs.pattern) });
 
-export type Page = "look" | "widgets" | "dock" | "standby" | "sound" | "heart" | "weather" | "about";
+export type Page = "look" | "widgets" | "goals" | "dock" | "standby" | "sound" | "heart" | "weather" | "about";
 // The address can open the page in a given state, for checking a layout or taking its picture:
 // ?settings=look, ?apps, ?standby=flip, ?demo (sample weather).
 const query = new URLSearchParams(location.search);
 if (query.get("standby")) prefs.face = query.get("standby")!;
-export const ui = $state({ settings: query.get("settings") as Page | null, apps: query.has("apps"), standby: query.has("standby"), away: false });
+export const ui = $state({ settings: query.get("settings") as Page | null, apps: query.has("apps"), activity: query.has("activity"), finish: query.has("finish"), standby: query.has("standby"), away: false });
 
-// ---- Timer ----
-export const timer = $state({ on: false, saved: 0, since: 0 });
-export const elapsed = (now: Date) => Math.max(0, Math.floor((timer.saved + (timer.on ? now.getTime() - timer.since : 0)) / 1000));
-export function toggleTimer() {
-  if (timer.on) { timer.saved += Date.now() - timer.since; timer.on = false; }
-  else { timer.since = Date.now(); timer.on = true; }
+// ---- The workout under way. Kept, so a restart of the app does not lose it ----
+const idle = { active: false, on: false, mode: prefs.mode, started: 0, saved: 0, since: 0 };
+function stored<T>(key: string, fallback: T): T {
+  try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback; } catch { return fallback; }
 }
-export function resetTimer() { timer.on = false; timer.saved = 0; }
+const demo = query.has("demo");
+export const session = $state(demo ? idle : { ...idle, ...stored("session", idle) });
+const keepSession = () => { if (!demo) localStorage.setItem("session", JSON.stringify(session)); };
+export const elapsed = (now: Date) => Math.max(0, Math.floor((session.saved + (session.on ? now.getTime() - session.since : 0)) / 1000));
+export function startSession() {
+  native.heartReset();
+  Object.assign(session, { active: true, on: true, mode: prefs.mode, started: Date.now(), saved: 0, since: Date.now() });
+  keepSession();
+}
+export function pauseSession() {
+  if (session.on) session.saved += Date.now() - session.since;
+  else session.since = Date.now();
+  session.on = !session.on;
+  keepSession();
+}
+export function endSession(done?: Omit<Workout, "at" | "mode">) {
+  if (done) { history.list.push({ at: session.started || Date.now(), mode: session.mode, ...done }); keepHistory(); }
+  Object.assign(session, idle);
+  keepSession();
+  ui.finish = false;
+}
+
+// ---- Finished workouts, oldest first, only on this tablet ----
+export const history = $state({ list: demo ? sample() : stored<Workout[]>("history", []) });
+const keepHistory = () => { if (!demo) localStorage.setItem("history", JSON.stringify(history.list)); };
+export function removeWorkout(at: number) { history.list = history.list.filter((w) => w.at !== at); keepHistory(); }
+
+/** Made-up workouts for screenshots. */
+function sample(): Workout[] {
+  const out: Workout[] = [];
+  for (let back = 330; back >= 0; back--) {
+    if (back > 5 && (back * 7) % 11 > 4 + (330 - back) / 110) continue;
+    const run = back % 4 === 1;
+    const d = new Date(); d.setHours(8, 0, 0, 0); d.setDate(d.getDate() - back);
+    const minutes = (run ? 18 : 28) + ((back * 13) % 17);
+    out.push({ at: d.getTime(), mode: run ? "run" : "walk", minutes, miles: Math.round(minutes * (run ? 0.95 : 0.52)) / 10, bpm: (run ? 143 : 104) + ((back * 5) % 9), peak: run ? 164 : 121 });
+  }
+  return out;
+}
 
 // ---- Weather, from Open-Meteo, only once a place has been chosen ----
 export const weather = $state({ temperature: null as number | null, condition: "" });

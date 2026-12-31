@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Take the README's pictures from the built demo. Needs Google Chrome.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+(cd web && bun run build >/dev/null)
+tmp=$(mktemp -d)
+python3 -m http.server 8765 --bind 127.0.0.1 -d app/src/main/assets/web >/dev/null 2>&1 &
+server=$!
+trap 'kill $server; rm -rf "$tmp"' EXIT
+sleep 1
+shot() {
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --user-data-dir="$tmp/$1" --hide-scrollbars \
+    --window-size=1280,720 --force-device-scale-factor=1.25 --virtual-time-budget=6000 \
+    --screenshot="$tmp/$1.png" "http://127.0.0.1:8765/index.html?demo&$2" >/dev/null 2>&1
+  sips -s format jpeg -s formatOptions 82 "$tmp/$1.png" --out "docs/screenshots/$1.jpg" >/dev/null
+}
+jobs=()
+while read -r name query; do shot "$name" "$query" & jobs+=($!); done <<'LIST'
+home x
+activity activity
+finish finish
+settings-goals settings=goals
+settings-wallpaper settings=look
+settings-widgets settings=widgets
+settings-standby settings=standby
+settings-heart settings=heart
+settings-bluetooth settings=sound
+face-landscape standby=landscape
+face-analog standby=numerals
+LIST
+wait "${jobs[@]}"

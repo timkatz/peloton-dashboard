@@ -1,13 +1,16 @@
 <script lang="ts">
+  import Activity from "./Activity.svelte";
+  import Finish from "./Finish.svelte";
+  import { buckets, cheer, dayStreak, thisWeek, total, weekStreak } from "./lib/activity";
   import AppIcon from "./lib/AppIcon.svelte";
   import { clock } from "./lib/clock.svelte";
   import { dateText, timeText } from "./lib/format";
   import { hold } from "./lib/hold";
   import Icon from "./lib/Icon.svelte";
-  import { heart, installed, native } from "./lib/native";
+  import { heart, installed, isTread, native } from "./lib/native";
   import Settings from "./Settings.svelte";
   import { SITES } from "./lib/sites";
-  import { elapsed, look, prefs, resetTimer, save, timer, toggleTimer, ui, weather } from "./lib/store.svelte";
+  import { elapsed, history, look, pauseSession, prefs, save, session, startSession, ui, weather, type WidgetId } from "./lib/store.svelte";
   import { GROUPS, type Video } from "./lib/videos";
   import { tintStyle } from "./lib/wallpapers";
   import { standbyFaces } from "./standby/faces";
@@ -16,13 +19,29 @@
   let apps = $state(installed());
   let pulse = $state(heart());
   let current = $derived(look());
-  let group = $derived(GROUPS[prefs.group] ?? GROUPS[0]!);
+  let group = $derived(GROUPS[prefs.groups[prefs.mode] ?? 0] ?? GROUPS[0]!);
   let face = $derived(standbyFaces.find((f) => f.id === prefs.face) ?? standbyFaces[0]!);
   let docked = $derived(prefs.dock.filter((id) => id.startsWith("site:") || apps.some((a) => a.id === id)));
   let seconds = $derived(elapsed(clock.now));
   let timerText = $derived(
     (seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}` : `${Math.floor(seconds / 60)}`) + `:${String(seconds % 60).padStart(2, "0")}`,
   );
+
+  // Today at noon: changes once a day, so the sums below are not redone every second.
+  let dayKey = $derived(clock.now.toDateString());
+  let today = $derived(new Date(new Date(dayKey).getTime() + 43_200_000));
+  let done = $derived(total(thisWeek(history.list, today), "minutes"));
+  let streak = $derived(prefs.streak === "days" ? dayStreak(history.list, today) : weekStreak(history.list, today, prefs.goal));
+  let week = $derived(buckets(history.list, today, "days", "minutes").slice(-7));
+  let most = $derived(Math.max(1, ...week.map((b) => b.walk + b.run)));
+  let words = $derived(cheer(history.list, today, prefs.goal));
+  // A workout under way always shows, even when its widget was turned off.
+  let widgets = $derived<WidgetId[]>(session.active && !prefs.widgets.includes("start") ? ["start", ...prefs.widgets] : prefs.widgets);
+  const START = { walk: "Start walk", run: "Start run", workout: "Start workout" };
+  function start() {
+    startSession();
+    native.openApp("com.peloton.activity");
+  }
 
   // Idle: after a while with no touch, the chosen face takes over. Never behind a video or app.
   let touched = Date.now();
@@ -35,9 +54,10 @@
   setInterval(() => {
     if (ui.away) return;
     pulse = heart();
-    if (prefs.idleSeconds && !ui.standby && Date.now() - touched > prefs.idleSeconds * 1000) {
+    if (prefs.idleSeconds && !ui.standby && !ui.finish && Date.now() - touched > prefs.idleSeconds * 1000) {
       ui.settings = null;
       ui.apps = false;
+      ui.activity = false;
       ui.standby = true;
     }
   }, 1000);
@@ -64,15 +84,31 @@
       {dateText(clock.now)}
       {#if weather.temperature !== null}<span>{weather.temperature}° {weather.condition}</span>{/if}
     </div>
+    {#if isTread}
+      <div class="modes glass-edge">
+        <button aria-pressed={prefs.mode === "walk"} disabled={session.active} onclick={() => { prefs.mode = "walk"; save(); }}>Walk</button>
+        <button aria-pressed={prefs.mode === "run"} disabled={session.active} onclick={() => { prefs.mode = "run"; save(); }}>Run</button>
+      </div>
+    {/if}
   </header>
 
-  <section class="widgets" style="--n: {prefs.widgets.length}">
-    {#each prefs.widgets as id (id)}
+  <section class="widgets" style="--n: {Math.min(5, widgets.length)}">
+    {#each widgets as id (id)}
       {#if id === "start"}
-        <button class="tile on" onclick={() => native.openApp("com.peloton.activity")}>
-          <Icon name="play" />
-          <span class="tile-label"><span class="tile-name">{native.startLabel()}</span><span class="tile-state">Opens Peloton</span></span>
-        </button>
+        {#if session.active}
+          <div class="tile on">
+            <span class="number">{timerText}</span>
+            <span class="buttons">
+              <button class="round" aria-label={session.on ? "Pause timer" : "Resume timer"} onclick={pauseSession}><Icon name={session.on ? "pause" : "play"} size="1.5rem" /></button>
+              <button class="pill" onclick={() => (ui.finish = true)}>Finish</button>
+            </span>
+          </div>
+        {:else}
+          <button class="tile on" onclick={start}>
+            <Icon name="play" />
+            <span class="tile-label"><span class="tile-name">{START[prefs.mode]}</span><span class="tile-state">Opens Peloton</span></span>
+          </button>
+        {/if}
       {:else if id === "heart"}
         <button class="tile" onclick={() => (ui.settings = "heart")}>
           {#if pulse.state === "live" && pulse.bpm}
@@ -83,14 +119,25 @@
             <span class="tile-label"><span class="tile-name">Heart rate</span><span class="tile-state">{pulse.state === "searching" && !pulse.chosen ? "Tap to pick your band" : HEART_WORDS[pulse.state]}</span></span>
           {/if}
         </button>
-      {:else if id === "timer"}
-        <div class="tile">
-          <span class="number">{timerText}</span>
-          <span class="buttons">
-            <button class="round" aria-label={timer.on ? "Pause timer" : "Start timer"} onclick={toggleTimer}><Icon name={timer.on ? "pause" : "play"} size="1.5rem" /></button>
-            {#if seconds}<button class="pill" onclick={resetTimer}>Reset</button>{/if}
-          </span>
-        </div>
+      {:else if id === "goal"}
+        <button class="tile side" onclick={() => (ui.activity = true)}>
+          <svg class="ring" viewBox="-50 -50 100 100" fill="none" stroke-width="13" stroke-linecap="round" transform="rotate(-90)">
+            <circle r="42" stroke="rgba(255,255,255,0.22)" />{#if done}<circle r="42" stroke="#a6ff3d" pathLength="100" stroke-dasharray="{Math.min(100, (done / prefs.goal) * 100)} 200" />{/if}
+          </svg>
+          <span class="tile-label"><span class="number mid">{done}</span><span class="tile-state">of {prefs.goal} min</span></span>
+        </button>
+      {:else if id === "streak"}
+        <button class="tile" onclick={() => (ui.activity = true)}>
+          <span class="number">{streak}<small>{prefs.streak === "days" ? (streak === 1 ? "DAY" : "DAYS") : streak === 1 ? "WEEK" : "WEEKS"}</small></span>
+          <span class="dots">{#each week as b (b.from.getTime())}<i class:did={b.count > 0}></i>{/each}</span>
+          <span class="tile-state">Streak</span>
+        </button>
+      {:else if id === "trend"}
+        <button class="tile" aria-label="Minutes each day this week" onclick={() => (ui.activity = true)}>
+          <span class="bars">{#each week as b (b.from.getTime())}<span><i style="height: {((b.walk + b.run) / most) * 100}%"></i>{b.from.toLocaleDateString(undefined, { weekday: "narrow" })}</span>{/each}</span>
+        </button>
+      {:else if id === "cheer"}
+        <button class="tile" onclick={() => (ui.activity = true)}><span class="tile-label"><span class="tile-name big">{words.title}</span><span class="tile-state">{words.text}</span></span></button>
       {:else if id === "weather"}
         <button class="tile" onclick={() => (ui.settings = "weather")}>
           {#if weather.temperature !== null}
@@ -123,7 +170,7 @@
   <section class="library">
     <nav>
       {#each GROUPS as g, i (g.name)}
-        <button class="pill" class:chosen={g === group} onclick={() => { prefs.group = i; save(); }}>{g.name}</button>
+        <button class="pill" class:chosen={g === group} onclick={() => { prefs.groups[prefs.mode] = i; save(); }}>{g.name}</button>
       {/each}
       {#if prefs.last}
         {@const last = prefs.last}
@@ -160,6 +207,8 @@
       <button class="pill close" onclick={() => (ui.apps = false)}>Close</button>
     </div>
   {/if}
+  {#if ui.activity}<Activity />{/if}
+  {#if ui.finish}<Finish {pulse} />{/if}
   {#if ui.settings}<Settings {apps} {pulse} />{/if}
   {#if ui.standby}
     <div class="standby" use:hold={{ onhold: () => { ui.standby = false; ui.settings = "standby"; }, ontap: () => (ui.standby = false) }}>
@@ -173,11 +222,25 @@
   header { display: flex; align-items: baseline; gap: 1.4rem; }
   .time { font-size: 5rem; line-height: 0.95; font-weight: 300; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
   .date { display: flex; gap: 1.2rem; font-size: 1.35rem; font-weight: 500; color: var(--ink-2); }
-  .widgets { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 1rem; height: 9.75rem; flex-shrink: 0; }
+  .widgets { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--n) - 1) * 1rem) / var(--n)); gap: 1rem; height: 9.75rem; flex-shrink: 0; margin: 0 -2rem -1.5rem; padding: 0 2rem 1.5rem; overflow-x: auto; scrollbar-width: none; }
   .widgets:empty { display: none; }
   .number { font-family: var(--font-rounded); font-size: 3.1rem; line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .number small { margin-left: 0.3rem; font-size: 1rem; letter-spacing: 0; color: var(--ink-2); }
   .buttons { display: flex; align-items: center; gap: 0.7rem; }
+  .modes { position: relative; margin-left: auto; align-self: center; display: flex; padding: 0.25rem; border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); }
+  .modes button { min-height: 2.9rem; padding: 0 1.6rem; border-radius: 999px; background: none; font-size: 1.0625rem; font-weight: 600; }
+  .modes button[aria-pressed="true"] { background: var(--tile-on); color: var(--tint-ink); }
+  .modes button:disabled:not([aria-pressed="true"]) { opacity: 0.4; }
+  .side { flex-direction: row; gap: 1rem; }
+  .ring { height: 6.2rem; flex-shrink: 0; }
+  .mid { font-size: 2.4rem; }
+  .big { font-size: 1.25rem; }
+  .dots { display: flex; gap: 0.4rem; }
+  .dots i { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: rgba(255, 255, 255, 0.24); }
+  .dots .did { background: #fff; }
+  .bars { width: 100%; height: 100%; display: flex; justify-content: center; gap: 0.7rem; }
+  .bars span { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.3rem; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
+  .bars i { width: 1rem; min-height: 2px; border-radius: 4px 4px 0 0; background: #fff; }
   .dial { height: 100%; }
   .red { color: #ff8078; }
   .beat { animation: beat ease-in-out infinite; }

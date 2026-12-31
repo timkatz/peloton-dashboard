@@ -29,9 +29,20 @@ final class HeartRate {
     /** Bands heard nearby, by address. Only touched while holding its lock. */
     private final Map<String, String> nearby = new LinkedHashMap<>();
     volatile String state = "off", name = "";
-    volatile int bpm;
+    volatile int bpm, peak;
+    private long sum, readings;
 
     HeartRate(Context c, SharedPreferences p) { context = c; prefs = p; }
+
+    // Kept here, not in the page, so it carries on behind a video or another app.
+    private synchronized void count(int now) {
+        if (now == 0) return;
+        sum += now;
+        readings++;
+        peak = Math.max(peak, now);
+    }
+    synchronized int average() { return readings == 0 ? 0 : (int) Math.round((double) sum / readings); }
+    synchronized void resetTotals() { sum = 0; readings = 0; peak = 0; }
 
     boolean wanted() { return prefs.getBoolean("heart", false); }
 
@@ -134,6 +145,7 @@ final class HeartRate {
             boolean wide = (v[0] & 1) == 1 && v.length > 2;
             bpm = wide ? (v[1] & 0xff) | (v[2] & 0xff) << 8 : v[1] & 0xff;
             state = "live";
+            count(bpm);
         }
     };
 }

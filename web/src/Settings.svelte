@@ -17,6 +17,7 @@
   const PAGES: { id: Page; name: string; icon: IconName; color: string }[] = [
     { id: "look", name: "Wallpaper & Glass", icon: "sparkle", color: "#5e5ce6" },
     { id: "widgets", name: "Widgets", icon: "list", color: "#0a84ff" },
+    { id: "goals", name: "Goals & Streaks", icon: "up", color: "#ff375f" },
     { id: "dock", name: "Dock & Apps", icon: "tv", color: "#30a46c" },
     { id: "standby", name: "Clock & Screensaver", icon: "clock", color: "#ff9f0a" },
     { id: "sound", name: "Bluetooth", icon: "bolt", color: "#0a84ff" },
@@ -93,6 +94,14 @@
             <div class="section">{#each WIDGETS.filter((w) => !prefs.widgets.includes(w.id)) as w (w.id)}<div class="item"><span>{w.name}</span><button class="switch" aria-label="Add {w.name}" onclick={() => toggle<WidgetId>(prefs.widgets, w.id)}></button></div>{/each}</div>
           </div>
         {/if}
+      {:else if page === "goals"}
+        <div class="pulse goal">{prefs.goal}<small>minutes a week</small></div>
+        <div class="row">{#each [-30, -10, 10, 30] as n (n)}<button class="plain" onclick={() => set(() => (prefs.goal = Math.min(1500, Math.max(10, prefs.goal + n))))}>{n > 0 ? "+" : "−"}{Math.abs(n)}</button>{/each}</div>
+        <div class="section">
+          <div class="item"><span>Streak counts</span><div class="segments"><button aria-pressed={prefs.streak === "days"} onclick={() => set(() => (prefs.streak = "days"))}>Days in a row</button><button aria-pressed={prefs.streak === "weeks"} onclick={() => set(() => (prefs.streak = "weeks"))}>Weeks at goal</button></div></div>
+          <button class="item" onclick={() => { ui.settings = null; ui.activity = true; }}><span>See past workouts</span></button>
+        </div>
+        <p>Weeks start on Monday. Weeks at goal leaves room for rest days. Workouts are kept only on this tablet.</p>
       {:else if page === "dock"}
         <div class="group"><span class="label">In the dock</span>
           <div class="section">{#each prefs.dock.filter((id) => allApps.some((a) => a.id === id)) as id (id)}<div class="item"><span class="app"><AppIcon {id} size="2.25rem" />{allApps.find((a) => a.id === id)?.name}</span><span class="acts"><button class="mini" disabled={prefs.dock.indexOf(id) === 0} aria-label="Move left" onclick={() => earlier(prefs.dock, prefs.dock.indexOf(id))}><Icon name="up" size="1.1rem" /></button><button class="switch on" aria-label="Remove" onclick={() => toggle(prefs.dock, id)}></button></span></div>{/each}</div>
@@ -143,7 +152,7 @@
             <div class="item"><span>Apple Watch</span><span class="value">Needs an iPhone app that broadcasts heart rate</span></div>
           </div>
         </div>
-        <p>This page only shows your heart rate. It does not save it.</p>
+        <p>Each saved workout keeps your average and highest heart rate, only on this tablet.</p>
       {:else if page === "weather"}
         <div class="section"><div class="item"><span>Town</span><span class="value">{prefs.place?.name ?? "Not chosen"}</span></div></div>
         <form class="row" onsubmit={(e) => { e.preventDefault(); void search(); }}><input type="text" placeholder="Type your town" bind:value={town} /><button class="plain">Find</button></form>
@@ -195,6 +204,7 @@
   .chips button[aria-pressed="true"] { background: #fff; color: #1c1c1e; }
   .preview { width: 26rem; aspect-ratio: 16 / 9; align-self: center; border-radius: 1.2rem; overflow: hidden; box-shadow: 0 0 0 1px var(--hairline); }
   .pulse { text-align: center; font-family: var(--font-rounded); font-size: 6rem; font-weight: 600; line-height: 1.1; color: #ff375f; }
+  .goal { color: #fff; }
   .pulse small { margin-left: 0.5rem; font-size: 1.3rem; color: var(--label-2); }
   p { margin: 0; padding: 0 0.3rem; font-size: 0.9375rem; line-height: 1.45; color: var(--label-2); }
   form input { flex: 3; }

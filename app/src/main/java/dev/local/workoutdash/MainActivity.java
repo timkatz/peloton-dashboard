@@ -141,7 +141,7 @@ public class MainActivity extends Activity {
             }
             return list.toString();
         }
-        @JavascriptInterface public String startLabel() { return DeviceProfile.current().startLabel; }
+        @JavascriptInterface public String machine() { return DeviceProfile.current().kind; }
         @JavascriptInterface public void openApp(String id) {
             ui.post(() -> {
                 Intent i = getPackageManager().getLaunchIntentForPackage(id);
@@ -163,8 +163,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean connect(String id, boolean on) { return headphones.connect(id, on); }
         @JavascriptInterface public String heart() throws JSONException {
             return new JSONObject().put("state", heart.state).put("bpm", heart.bpm).put("name", heart.name)
+                .put("average", heart.average()).put("peak", heart.peak)
                 .put("chosen", prefs.contains("band")).put("found", new JSONObject(heart.found())).toString();
         }
+        /** A new workout: begin the average again. */
+        @JavascriptInterface public void heartReset() { heart.resetTotals(); }
         @JavascriptInterface public void heartPick(String id) { ui.post(() -> heart.pick(id.isEmpty() ? null : id)); }
         @JavascriptInterface public void heartOn(boolean on) {
             ui.post(() -> {

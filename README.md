@@ -1,6 +1,6 @@
 # Peloton Dashboard
 
-A home screen for Peloton tablets in the style of Apple's, sharing its look with [Hearth](https://github.com/timkatz/hearth). Nature walks, your apps, live heart rate, an audiobook under the video, and a clock when nobody is using it.
+A home screen for Peloton tablets in the style of Apple's, sharing its look with [Hearth](https://github.com/timkatz/hearth). Nature walks, your apps, live heart rate, goals and streaks, an audiobook under the video, and a clock when nobody is using it.
 
 It runs beside Peloton's own software. It never controls the belt or the resistance, and it does not unlock Peloton classes.
 
@@ -8,6 +8,7 @@ It runs beside Peloton's own software. It never controls the belt or the resista
 
 | | |
 | --- | --- |
+| ![Activity](docs/screenshots/activity.jpg) | ![Goals and streaks](docs/screenshots/settings-goals.jpg) |
 | ![Wallpaper and glass](docs/screenshots/settings-wallpaper.jpg) | ![Clock and screensaver](docs/screenshots/settings-standby.jpg) |
 | ![Heart rate](docs/screenshots/settings-heart.jpg) | ![Widgets](docs/screenshots/settings-widgets.jpg) |
 | ![The Landscape face](docs/screenshots/face-landscape.jpg) | ![The Analog face](docs/screenshots/face-analog.jpg) |
@@ -33,6 +34,7 @@ To find your model, on the tablet open **Settings > Device Settings > System > A
 | Installs, opens, Peloton stays the main home screen | Works |
 | Nature videos | Worked in version 0.1 |
 | Peloton's walk, speed bar, speed knob, stop button and safety key with another app in front | Worked, tested with a different launcher and an active membership |
+| Walk and run modes, goals, streaks, activity graphs | Built, not yet installed on the Tread |
 | Heart rate, Bluetooth page, Audible, Spotify, Plex, the floating button | Built, not yet proven |
 | Anything after canceling a Peloton membership | Not tested |
 
@@ -108,11 +110,20 @@ adb uninstall dev.local.workoutdash
 - **Come back from any app:** tap the floating **Dashboard** button on the left edge. Drag it up or down to move it.
 - **Leave a video or website:** tap **Close**.
 - **Audiobook or music under a video:** open Audible or Spotify from the dock, sign in, start playing, tap **Done**, then pick a video. Videos start muted.
-- **Start walking:** tap **Start walk**, then choose Just Run in Peloton.
+- **Start:** choose **Walk** or **Run** at the top right, tap **Start**, then choose Just Run in Peloton. The dashboard's timer starts when you tap.
+- **Finish:** come back to the dashboard and tap **Finish**. Fix the minutes if they are off, add the miles from Peloton's bar if you like, and save.
+
+### Activity, goals and streaks
+
+Tap the goal or streak widget to see the graphs and every past workout. Set your weekly minutes in **Settings > Goals & Streaks**, and choose whether a streak counts days in a row or weeks that reached the goal.
+
+- It counts only workouts recorded with this dashboard. It cannot see your Peloton history.
+- It cannot read the belt, so minutes come from its own timer and miles are typed in.
+- Workouts are kept only on the tablet. Removing the app deletes them.
 
 ### Heart rate bands
 
-The app reads the standard Bluetooth heart rate signal and lets you choose which band is yours. It only shows the number; it does not save it.
+The app reads the standard Bluetooth heart rate signal and lets you choose which band is yours. It shows the number, and saves the average and highest with each workout.
 
 | Band | What to do |
 | --- | --- |
@@ -158,4 +169,4 @@ app/      The Android app: shows web/, plays videos, reads heart rate, draws the
 docs/     Screenshots and notes on each machine.
 ```
 
-`cd web && bun install && bun run dev` runs the demo in a browser. `?demo`, `?settings=look` and `?standby=flip` open it in a given state. `bun run check` checks types.
+`cd web && bun install && bun run dev` runs the demo in a browser. `?demo`, `?settings=look` and `?standby=flip` open it in a given state. `bun run check` checks types, `bun test` tests the streak and goal math, and `bin/screenshots` retakes the pictures above.

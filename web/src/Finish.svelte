@@ -1,0 +1,39 @@
+<script lang="ts">
+  // After a workout: check the numbers, then keep it or throw it away.
+  import Icon from "./lib/Icon.svelte";
+  import Sheet from "./lib/Sheet.svelte";
+  import { clock } from "./lib/clock.svelte";
+  import { elapsed, endSession, session, ui } from "./lib/store.svelte";
+  import type { Heart } from "./lib/native";
+  let { pulse }: { pulse: Heart } = $props();
+  let minutes = $state(Math.max(1, Math.round(elapsed(clock.now) / 60)));
+  let miles = $state(0);
+  let bpm = $state(0), peak = $state(0);
+  // The band's average so far, held still while this is open.
+  $effect(() => { if (!bpm && pulse.average) { bpm = pulse.average; peak = pulse.peak; } });
+  const NAMES = { walk: "Walk", run: "Run", workout: "Workout" };
+  const add = (n: number) => (minutes = Math.max(1, minutes + n));
+  const far = (n: number) => (miles = Math.max(0, Math.round((miles + n) * 10) / 10));
+</script>
+
+<Sheet title="{NAMES[session.mode]} finished" close="Back" onclose={() => (ui.finish = false)}>
+  <div class="two">
+    <div><span class="label">Minutes</span><b>{minutes}</b>
+      <div class="keys"><button onclick={() => add(-5)}>−5</button><button aria-label="Less" onclick={() => add(-1)}><Icon name="minus" size="1.3rem" /></button><button aria-label="More" onclick={() => add(1)}><Icon name="plus" size="1.3rem" /></button><button onclick={() => add(5)}>+5</button></div></div>
+    <div><span class="label">Miles, from Peloton's bar (optional)</span><b>{miles.toFixed(1)}</b>
+      <div class="keys"><button onclick={() => far(-1)}>−1</button><button aria-label="Less" onclick={() => far(-0.1)}><Icon name="minus" size="1.3rem" /></button><button aria-label="More" onclick={() => far(0.1)}><Icon name="plus" size="1.3rem" /></button><button onclick={() => far(1)}>+1</button></div></div>
+  </div>
+  {#if bpm}<p>Average heart rate {bpm}, highest {peak}</p>{/if}
+  <div class="row"><button class="plain danger" onclick={() => endSession()}>Don't save</button><button class="plain save" onclick={() => endSession({ minutes, miles: miles || undefined, bpm: bpm || undefined, peak: peak || undefined })}>Save</button></div>
+</Sheet>
+
+<style>
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .two > div { padding: 1.1rem; border-radius: 1rem; background: rgba(120, 120, 128, 0.14); text-align: center; }
+  b { display: block; font-family: var(--font-rounded); font-size: 4.5rem; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+  .keys button { min-height: 3.5rem; display: flex; align-items: center; justify-content: center; border-radius: 0.9rem; background: var(--fill); font-size: 1.125rem; font-weight: 600; }
+  p { margin: 0; text-align: center; color: var(--label-2); }
+  .row .plain { min-height: 3.5rem; font-size: 1.0625rem; }
+  .row .save.save.save { background: var(--accent); }
+</style>

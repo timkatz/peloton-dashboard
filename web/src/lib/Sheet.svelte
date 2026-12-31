@@ -8,6 +8,7 @@
     children,
     remove,
     wide = false,
+    close = "Done",
   }: {
     title: string;
     onclose: () => void;
@@ -16,6 +17,8 @@
     remove?: () => void;
     /** Room for a live preview beside the options. */
     wide?: boolean;
+    /** What the closing button says. */
+    close?: string;
   } = $props();
 </script>
 
@@ -26,7 +29,7 @@
     <h2>{title}</h2>
     <div class="buttons">
       {#if remove}<button class="remove" onclick={remove}>Remove</button>{/if}
-      <button class="done" onclick={onclose}>Done</button>
+      <button class="done" onclick={onclose}>{close}</button>
     </div>
   </header>
   {@render children()}
