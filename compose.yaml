@@ -1,0 +1,69 @@
+# The companion server. Settings go in .env; see .env.example.
+#
+#   docker compose up -d --build                        the companion alone
+#   docker compose --profile tailscale up -d --build    and on your tailnet, as its own machine
+services:
+  companion:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: peloton-companion
+    restart: unless-stopped
+    init: true
+    environment:
+      TABLET_ADDRESS: ${TABLET_ADDRESS:-}
+    ports:
+      # Tablets on the home network. Answers only with a pairing code or a key.
+      - "${TABLET_LISTEN:-0.0.0.0:8795}:8788"
+      # The page. It has no sign-in, so by default only this computer can open it.
+      - "${PAGE_LISTEN:-127.0.0.1:8794}:8787"
+    volumes:
+      - ${COMPANION_DATA:-./data}:/data
+    healthcheck:
+      test: ["CMD", "bun", "-e", "process.exit((await fetch('http://127.0.0.1:8787/healthz')).ok ? 0 : 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Puts the page at http://peloton.<your tailnet>.ts.net. Never give the companion host
+  # networking: this would then take over the host's own Tailscale.
+  tailscale:
+    profiles: [tailscale]
+    image: tailscale/tailscale:stable
+    container_name: peloton-companion-ts
+    restart: unless-stopped
+    network_mode: service:companion
+    depends_on:
+      companion:
+        condition: service_healthy
+        restart: true
+    cap_add: [NET_ADMIN]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    environment:
+      # Optional. Without it, the log shows a link to approve this machine.
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_NAME: ${TS_NAME:-peloton}
+    volumes:
+      - ${COMPANION_TS_STATE:-./data-tailscale}:/var/lib/tailscale
+    healthcheck:
+      test: ["CMD", "sh", "-c", "tailscale status --json --peers=false 2>/dev/null | grep -qE '\"Online\"\\s*:\\s*true'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    command: |
+      sh -lc '
+        set -e
+        # After a restart of this container alone, give Docker its own name lookup back.
+        if grep -q "^nameserver 100\.100\.100\.100" /etc/resolv.conf; then
+          printf "nameserver 127.0.0.11\noptions ndots:0\n" > /etc/resolv.conf
+        fi
+        tailscaled --state=/var/lib/tailscale/tailscaled.state &
+        sleep 3
+        # Waits here until someone approves the link, the first time.
+        tailscale up --reset $${TS_AUTHKEY:+--authkey=$$TS_AUTHKEY} --hostname=$$TS_NAME --accept-dns=true --netfilter-mode=off
+        tailscale serve reset || true
+        tailscale serve --bg --http=80 http://127.0.0.1:8787
+        wait
+      '

@@ -3,7 +3,9 @@
   import type { Bucket, Measure, Span } from "./activity";
   let { data, span, measure, goal }: { data: Bucket[]; span: Span; measure: Measure; goal?: number } = $props();
 
-  const W = 1000, H = 250, LEFT = 48, BOTTOM = 26, TOP = 14;
+  // Drawn at its real width, so the words are the same size on a phone and on the tablet.
+  let W = $state(1000);
+  const H = 250, LEFT = 48, BOTTOM = 26, TOP = 14;
   const UNITS = { minutes: "min", miles: "mi", bpm: "BPM" };
   let picked = $state<number | null>(null);
   let dots = $derived(measure === "bpm");
@@ -22,7 +24,7 @@
     const l = x(i) - bar / 2, r = Math.min(4, to - from > 0 ? (y(from) - y(to)) : 0);
     return `M${l} ${y(from)}V${y(to) + r}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}V${y(from)}z`;
   };
-  const every = $derived(span === "days" ? 7 : span === "weeks" ? 2 : 1);
+  const every = $derived(span === "days" ? 7 : W < 560 ? 3 : span === "weeks" ? 2 : 1);
   function read(e: PointerEvent) {
     const box = (e.currentTarget as Element).getBoundingClientRect();
     const i = Math.floor((((e.clientX - box.left) / box.width) * W - LEFT) / band);
@@ -31,7 +33,7 @@
   let hit = $derived(picked === null ? undefined : data[picked]);
 </script>
 
-<div class="chart">
+<div class="chart" bind:clientWidth={W}>
   <svg viewBox="0 0 {W} {H}" role="img" aria-label="{UNITS[measure]} over time" onpointerdown={read} onpointermove={read} onpointerleave={() => (picked = null)}>
     {#each ticks as t (t)}
       <line x1={LEFT} x2={W} y1={y(t)} y2={y(t)} class="grid" /><text x={LEFT - 10} y={y(t) + 5} text-anchor="end">{t}</text>
@@ -61,7 +63,7 @@
 
 <style>
   .chart { position: relative; }
-  svg { display: block; width: 100%; touch-action: pan-y; }
+  svg { display: block; width: 100%; height: 250px; touch-action: pan-y; }
   text { font-size: 14px; fill: var(--label-2); font-variant-numeric: tabular-nums; }
   .grid { stroke: rgba(255, 255, 255, 0.09); }
   .goal { stroke: var(--label-2); stroke-width: 1.5; stroke-dasharray: 6 4; }

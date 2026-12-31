@@ -20,9 +20,11 @@ interface Bridge {
   heartPick(id: string): void;
   heartReset(): void;
   heartPerson(key: string): void;
+  /** Sends to the companion. The answer comes to dashReply, with status 0 when there was none. */
+  post(id: number, url: string, key: string, body: string): void;
 }
 
-declare global { interface Window { Native?: Bridge; dashAway?: (away: boolean) => void } }
+declare global { interface Window { Native?: Bridge; dashAway?: (away: boolean) => void; dashReply?: (id: number, status: number, text: string) => void } }
 
 const say = (what: string) => () => console.log("native:", what);
 const sample: Bridge = {
@@ -38,6 +40,7 @@ const sample: Bridge = {
   heartPick: () => {},
   heartReset: () => {},
   heartPerson: () => {},
+  post: (id, url, key, body) => void fetch(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${key}` }, body }).then(async (r) => window.dashReply?.(id, r.status, await r.text()), () => window.dashReply?.(id, 0, "")),
 };
 export const native: Bridge = window.Native ?? sample;
 export const isTread = native.machine() === "tread";

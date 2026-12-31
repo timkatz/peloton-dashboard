@@ -2,7 +2,7 @@
 import type { Mode, Workout } from "./activity";
 import { clockStyle } from "./format";
 import { isTread, native } from "./native";
-import { demo, keepPeople, keyFor, people, type Person } from "./people.svelte";
+import { changed, demo, keepPeople, keyFor, people, type Person } from "./people.svelte";
 import { patternById, tintById } from "./wallpapers";
 
 export const WIDGETS = [
@@ -50,12 +50,13 @@ export const prefs = $state(load());
 export function save() {
   clockStyle.hour24 = prefs.clock24;
   if (!demo) localStorage.setItem(keyFor("dash"), JSON.stringify(prefs));
+  changed();
 }
 clockStyle.hour24 = prefs.clock24;
 
 export const look = () => ({ tint: tintById(prefs.tint), pattern: patternById(prefs.pattern) });
 
-export type Page = "profile" | "look" | "widgets" | "goals" | "dock" | "standby" | "sound" | "heart" | "weather" | "about";
+export type Page = "profile" | "companion" | "look" | "widgets" | "goals" | "dock" | "standby" | "sound" | "heart" | "weather" | "about";
 // The address can open the page in a given state, for checking a layout or taking its picture:
 // ?settings=look, ?apps, ?standby=flip, ?demo (sample weather).
 const query = new URLSearchParams(location.search);
@@ -64,7 +65,7 @@ export const ui = $state({ settings: query.get("settings") as Page | null, apps:
 
 // ---- The workout under way. Kept, so a restart of the app does not lose it ----
 const idle = { active: false, on: false, mode: prefs.mode, started: 0, saved: 0, since: 0 };
-function stored<T>(key: string, fallback: T): T {
+export function stored<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback; } catch { return fallback; }
 }
 export const session = $state(demo ? idle : { ...idle, ...stored("session", idle) });
@@ -90,8 +91,10 @@ export function endSession(done?: Omit<Workout, "at" | "mode">) {
 
 // ---- Finished workouts, oldest first, only on this tablet ----
 export const history = $state({ list: demo ? sample() : stored<Workout[]>(keyFor("history"), []) });
-const keepHistory = () => { if (!demo) localStorage.setItem(keyFor("history"), JSON.stringify(history.list)); };
-export function removeWorkout(at: number) { history.list = history.list.filter((w) => w.at !== at); keepHistory(); }
+export const keepHistory = () => { if (!demo) localStorage.setItem(keyFor("history"), JSON.stringify(history.list)); changed(); };
+/** Deleted things are remembered by name, so the companion deletes them too. */
+const note = (list: "removed" | "removedPeople", name: string) => { if (!demo) localStorage.setItem(list, JSON.stringify([...stored<string[]>(list, []), name])); };
+export function removeWorkout(at: number) { note("removed", `${people.current}:${at}`); history.list = history.list.filter((w) => w.at !== at); keepHistory(); }
 
 // ---- Changing who is using the tablet. Not during a workout, which belongs to whoever began it ----
 export function switchTo(id: string) {
@@ -115,6 +118,7 @@ export function addPerson(name: string, avatar?: string) {
 }
 export function removePerson(id: string) {
   if (people.list.length < 2 || session.active) return;
+  note("removedPeople", id);
   if (id === people.current) switchTo(people.list.find((p) => p.id !== id)!.id);
   people.list = people.list.filter((p) => p.id !== id);
   keepPeople();

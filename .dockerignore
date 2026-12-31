@@ -1,0 +1,6 @@
+**
+!web
+!shared
+!server
+web/node_modules
+**/*.test.ts

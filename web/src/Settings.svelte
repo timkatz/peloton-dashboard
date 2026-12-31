@@ -3,6 +3,7 @@
   import { CHARACTERS } from "../../shared/characters";
   import Avatar from "./lib/Avatar.svelte";
   import { keepPeople, me, people } from "./lib/people.svelte";
+  import { companion, connect, disconnect } from "./lib/sync.svelte";
   import AppIcon from "./lib/AppIcon.svelte";
   import { clock } from "./lib/clock.svelte";
   import Icon, { type IconName } from "./lib/Icon.svelte";
@@ -26,6 +27,7 @@
     { id: "sound", name: "Bluetooth", icon: "bluetooth", color: "#0a84ff" },
     { id: "heart", name: "Heart Rate", icon: "heart", color: "#ff375f" },
     { id: "weather", name: "Weather", icon: "sun", color: "#40a8e0" },
+    { id: "companion", name: "Companion", icon: "sync", color: "#30b0c7" },
     { id: "about", name: "Tablet", icon: "tablet", color: "#8e8e93" },
   ];
   const GLASS = ["clear", "standard", "frosted", "dark"];
@@ -48,11 +50,17 @@
     const t = setInterval(() => { radio = bluetooth(); if (radio.devices.find((d) => d.id === busy)?.connected) busy = ""; }, 1000);
     return () => clearInterval(t);
   });
-  function connect(id: string, on: boolean) {
+  function audioConnect(id: string, on: boolean) {
     busy = on ? id : "";
     if (!native.connect(id, on)) { busy = ""; native.openSystem("bluetooth"); }
     if (on) setTimeout(() => { if (busy === id) busy = ""; }, 12000);
   }
+
+  let address = $state(companion.url.replace("http://", ""));
+  let code = $state("");
+  let pairing = $state(false);
+  let said = $state<string | null>(null);
+  async function pair() { pairing = true; said = await connect(address, code); pairing = false; code = ""; }
 
   let town = $state("");
   let found = $state<Awaited<ReturnType<typeof findPlaces>>>([]);
@@ -145,7 +153,7 @@
         {#if !radio.on}<p>Bluetooth is off.</p>{/if}
         <div class="group"><span class="label">My devices</span>
           <div class="section">
-            {#each radio.devices as d (d.id)}<button class="item" disabled={!d.audio} onclick={() => connect(d.id, !d.connected)}><span>{d.name}</span><span class="value" class:good={d.connected}>{d.connected ? "Connected" : busy === d.id ? "Connecting…" : d.audio ? "Tap to connect" : "Not headphones"}</span></button>{:else}<div class="item">Nothing paired yet</div>{/each}
+            {#each radio.devices as d (d.id)}<button class="item" disabled={!d.audio} onclick={() => audioConnect(d.id, !d.connected)}><span>{d.name}</span><span class="value" class:good={d.connected}>{d.connected ? "Connected" : busy === d.id ? "Connecting…" : d.audio ? "Tap to connect" : "Not headphones"}</span></button>{:else}<div class="item">Nothing paired yet</div>{/each}
           </div>
         </div>
         <div class="section"><button class="item" onclick={() => native.openSystem("bluetooth")}><span>Pair something new</span><span class="value">Opens the tablet's own page</span></button></div>
@@ -179,6 +187,18 @@
         {#if note}<p>{note}</p>{/if}
         {#if found.length}<div class="section">{#each found as f (f.latitude + "," + f.longitude)}<button class="item" onclick={() => { set(() => (prefs.place = { name: f.name, latitude: f.latitude, longitude: f.longitude })); found = []; void refreshWeather(); }}><span>{f.name}</span><span class="value">{[f.admin1, f.country].filter(Boolean).join(", ")}</span></button>{/each}</div>{/if}
         <p>Your town is sent to Open-Meteo, a free weather service.</p>
+      {:else if page === "companion"}
+        {#if companion.key}
+          <div class="section">
+            <div class="item"><span>{companion.url.replace("http://", "")}</span><span class="value" class:good={!companion.trouble}>{companion.trouble ? "Not in step" : companion.last ? `In step at ${new Date(companion.last).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "Connecting…"}</span></div>
+            <button class="item danger" onclick={disconnect}><span>Disconnect</span></button>
+          </div>
+          {#if companion.trouble}<p>{companion.trouble}</p>{/if}
+        {:else}
+          <form class="row" onsubmit={(e) => { e.preventDefault(); void pair(); }}><input type="text" placeholder="Address, like 192.168.1.20:8795" autocapitalize="off" bind:value={address} /><input class="code" type="text" inputmode="numeric" maxlength="6" placeholder="Code" bind:value={code} /><button class="plain" disabled={pairing || !address.trim() || code.trim().length !== 6}>{pairing ? "Trying…" : "Connect"}</button></form>
+          {#if said}<p>{said}</p>{/if}
+        {/if}
+        <p>The companion is a small server you run at home. It keeps a copy of everyone's workouts and shows them on your phone. In the companion, tap Tablets to get a code.</p>
       {:else if page === "about"}
         <div class="section">
           <button class="item" onclick={() => native.openSystem("wifi")}><span>Wi-Fi</span><span class="value">Opens the tablet's own page</span></button>
@@ -233,5 +253,6 @@
   .goal { color: #fff; }
   .pulse small { margin-left: 0.5rem; font-size: 1.3rem; color: var(--label-2); }
   p { margin: 0; padding: 0 0.3rem; font-size: 0.9375rem; line-height: 1.45; color: var(--label-2); }
-  form input { flex: 3; }
+  form input { flex: 3; min-width: 0; }
+  form .code { flex: 1; }
 </style>

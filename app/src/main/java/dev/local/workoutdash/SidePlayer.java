@@ -8,9 +8,11 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.PermissionRequest;
@@ -248,6 +250,13 @@ final class SidePlayer {
     private static final String MEDIA =
         "([].slice.call(document.querySelectorAll('audio,video')).sort(function(a,b){return a.paused-b.paused})[0])";
 
+    /** Audible does not always say which cover it is playing. Then: the biggest square book picture, best in its player. */
+    private static final String COVER = "if(!/^https:/.test(a)){var best=0;[].forEach.call(document.images,function(i){"
+        + "var r=i.getBoundingClientRect(),w=i.naturalWidth,h=i.naturalHeight,u=i.currentSrc||i.src;"
+        + "if(!/^https:.*(media-amazon|images-amazon|scdn)\\./.test(u)||w<60||Math.abs(w-h)>w*0.1||!r.width)return;"
+        + "var n=r.width*(i.closest('[id*=player i],[class*=player i],[data-testid*=playing i]')?1000:1);"
+        + "if(n>best){best=n;a=u}})}";
+
     private final Runnable watch = new Runnable() {
         @Override public void run() {
             if (web == null) return;
@@ -256,7 +265,7 @@ final class SidePlayer {
                 : "(function(){var m=" + MEDIA + ";return !m?0:m.paused?1:2})()";
             WebView asked = web;
             web.evaluateJavascript("(function(){var d=navigator.mediaSession&&navigator.mediaSession.metadata,"
-                + "a=d&&d.artwork&&d.artwork.length?d.artwork[d.artwork.length-1].src:'';"
+                + "a=d&&d.artwork&&d.artwork.length?d.artwork[d.artwork.length-1].src:'';" + COVER
                 + "return {state:" + playing + ",title:d&&d.title||'',author:d&&(d.artist||d.album)||'',art:/^https:/.test(a)?a:''}})()",
                 s -> { if (asked == web) read(s); });
             ui.postDelayed(this, 1000);
@@ -288,13 +297,14 @@ final class SidePlayer {
 
     private void load(String from) {
         cover.setImageDrawable(null);
+        Log.i("SidePlayer", from.isEmpty() ? "no cover found" : "cover from " + Uri.parse(from).getHost());
         if (from.isEmpty()) return;
         ImageView into = cover;
         new Thread(() -> {
             try (InputStream in = new URL(from).openStream()) {
                 Bitmap b = BitmapFactory.decodeStream(in);
                 ui.post(() -> { if (into == cover && from.equals(art)) into.setImageBitmap(b); });
-            } catch (Exception ignored) { } // the colored square stays
+            } catch (Exception e) { Log.i("SidePlayer", "cover did not load: " + e.getClass().getSimpleName()); } // the colored square stays
         }).start();
     }
 

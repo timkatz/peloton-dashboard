@@ -13,7 +13,8 @@
         android:allowBackup="false"
         android:icon="@drawable/ic_dash"
         android:label="Dashboard"
-        android:theme="@style/Dash">
+        android:theme="@style/Dash"
+        android:usesCleartextTraffic="true">
         <!-- Not a HOME app on purpose: Peloton's launcher must stay the default. -->
         <activity
             android:name=".MainActivity"

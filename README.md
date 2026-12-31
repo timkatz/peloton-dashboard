@@ -35,7 +35,8 @@ To find your model, on the tablet open **Settings > Device Settings > System > A
 | Installs, opens, Peloton stays the main home screen | Works |
 | Nature videos | Worked in version 0.1 |
 | Peloton's walk, speed bar, speed knob, stop button and safety key with another app in front | Worked, tested with a different launcher and an active membership |
-| Profiles, walk and run modes, goals, streaks, activity graphs | Built, not yet installed on the Tread |
+| Audible layered over a video | Works |
+| Profiles, walk and run modes, goals, streaks, activity graphs, companion | Installed or built, not yet proven |
 | Heart rate from a WHOOP band | Works |
 | An Audible book playing under a video | Works |
 | Bluetooth page, Spotify, Plex, the floating button, other heart rate bands | Built, not yet proven |
@@ -128,7 +129,7 @@ Tap the goal or streak widget to see the graphs and every past workout. Set your
 
 - It counts only workouts recorded with this dashboard. It cannot see your Peloton history.
 - It cannot read the belt, so minutes come from its own timer and miles are typed in.
-- Workouts are kept only on the tablet. Removing the app deletes them.
+- Workouts are kept on the tablet, and on the companion if you connect one. Removing the app deletes the tablet's copy.
 
 ### Heart rate bands
 
@@ -153,6 +154,31 @@ Android asks for Location permission because it needs it to look for Bluetooth b
 
 There is no Google Play Store on the Tread, so the official YouTube app is not expected to work.
 
+## The companion (optional)
+
+A small server for your home that keeps a copy of everyone's workouts and shows them on your phone. You can also change goals there, add a workout done elsewhere, and download everything as a spreadsheet.
+
+![The companion on a phone](docs/screenshots/companion.jpg)
+
+You need Docker on a computer that stays on.
+
+```sh
+git clone https://github.com/timkatz/peloton-dashboard.git
+cd peloton-dashboard
+cp -n .env.example .env
+docker compose up -d --build
+```
+
+Open `http://localhost:8794` on that computer. To connect the Peloton:
+
+1. In the companion, tap the tablet button at the top right, then **Connect a tablet**. You get a 6-digit code.
+2. On the Peloton, open **Settings > Companion**.
+3. Type the computer's home network address with `:8795` after it, then the code.
+
+**On your phone:** the page has no sign-in, so keep it on a private network. With [Tailscale](https://tailscale.com), run `docker compose --profile tailscale up -d --build`, then `docker compose logs tailscale` and open the link it shows. The page is then at `http://peloton.<your tailnet>.ts.net`. In Safari, Share > Add to Home Screen makes it look like an app.
+
+Tablets talk to the companion over plain http on your home network. The tablet port answers only to a pairing code or a paired tablet. Without the companion the dashboard works the same, and it catches up when the companion is back.
+
 ## Safety rules
 
 - Never control the machine: no speed, incline, resistance, start or stop
@@ -173,7 +199,8 @@ There is no Google Play Store on the Tread, so the official YouTube app is not e
 
 ```
 web/      The home screen, settings and clock faces (Svelte 5). Styles and faces come from Hearth.
-shared/   Two small types the Hearth faces expect.
+server/   The companion server (Bun, no libraries).
+shared/   The sync rules, and small pieces the Hearth faces expect.
 app/      The Android app: shows web/, plays videos, reads heart rate, draws the floating button.
 docs/     Screenshots and notes on each machine.
 ```

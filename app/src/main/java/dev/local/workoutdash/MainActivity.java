@@ -41,9 +41,16 @@ import android.widget.TextView;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -66,6 +73,7 @@ public class MainActivity extends Activity {
     private String playing;
     private boolean muted = true;
     private SidePlayer side;
+    private final ExecutorService net = Executors.newSingleThreadExecutor();
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -201,6 +209,33 @@ public class MainActivity extends Activity {
         }
         /** A new workout: begin the average again. */
         @JavascriptInterface public void heartReset() { heart.resetTotals(); }
+        /** Talks to the companion server, which the page cannot do itself because it is plain http. */
+        @JavascriptInterface public void post(int id, String url, String key, String body) {
+            net.execute(() -> {
+                int status = 0;
+                String text = "";
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(6000);
+                    c.setReadTimeout(10000);
+                    c.setInstanceFollowRedirects(false);
+                    c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type", "application/json");
+                    if (!key.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + key);
+                    try (OutputStream out = c.getOutputStream()) { out.write(body.getBytes(StandardCharsets.UTF_8)); }
+                    int code = c.getResponseCode();
+                    try (InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream()) {
+                        ByteArrayOutputStream all = new ByteArrayOutputStream();
+                        byte[] part = new byte[16384];
+                        for (int n; in != null && (n = in.read(part)) > 0; ) all.write(part, 0, n);
+                        text = all.toString("UTF-8");
+                    }
+                    status = code;
+                } catch (Exception e) { status = 0; }
+                String reply = "window.dashReply&&dashReply(" + id + "," + status + "," + JSONObject.quote(text) + ")";
+                ui.post(() -> { if (dash != null) dash.evaluateJavascript(reply, null); });
+            });
+        }
         /** Whose band to look for. */
         @JavascriptInterface public void heartPerson(String key) { ui.post(() -> heart.person(key)); }
         @JavascriptInterface public void heartPick(String id) { ui.post(() -> heart.pick(id.isEmpty() ? null : id)); }
@@ -388,6 +423,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         closeVideo();
         side.close();
+        net.shutdownNow();
         heart.stop();
         headphones.close();
         dash.destroy();

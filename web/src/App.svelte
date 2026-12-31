@@ -5,6 +5,7 @@
   import Avatar from "./lib/Avatar.svelte";
   import { me, people } from "./lib/people.svelte";
   import People from "./People.svelte";
+  import "./lib/sync.svelte";
   import AppIcon from "./lib/AppIcon.svelte";
   import { clock } from "./lib/clock.svelte";
   import { dateText, timeText } from "./lib/format";

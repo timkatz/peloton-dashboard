@@ -16,7 +16,9 @@ function stored(): { list: Person[]; current: string } {
   return { list: [{ id: FIRST, name: "Me" }], current: FIRST };
 }
 export const people = $state({ ...stored(), choosing: query.has("people") });
-export const keepPeople = () => { if (!demo) localStorage.setItem("people", JSON.stringify({ list: people.list, current: people.current })); };
+/** Tells the companion sync that there is something new. */
+export const changed = () => window.dispatchEvent(new Event("dash-changed"));
+export const keepPeople = () => { if (!demo) localStorage.setItem("people", JSON.stringify({ list: people.list, current: people.current })); changed(); };
 export const me = () => people.list.find((p) => p.id === people.current) ?? people.list[0]!;
 /** Where one person's things are kept. */
 export const keyFor = (what: string, person = people.current) => (person === FIRST ? what : `${what}.${person}`);
