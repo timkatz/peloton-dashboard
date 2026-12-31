@@ -9,3 +9,5 @@ build/
 captures/
 *.log
 .DS_Store
+node_modules/
+app/src/main/assets/web/

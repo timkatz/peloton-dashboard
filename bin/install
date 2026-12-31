@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Build the app and put it on a connected Peloton. Uses TREAD_ADB from .env when set.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ -f .env ] && { set -a; . ./.env; set +a; }
+APP=dev.local.workoutdash
+command -v brew >/dev/null && {
+  export JAVA_HOME="${JAVA_HOME:-$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home}"
+  export ANDROID_HOME="${ANDROID_HOME:-$(brew --prefix)/share/android-commandlinetools}"
+}
+target=()
+if [ -n "${TREAD_ADB:-}" ] && adb devices | grep -q "^$TREAD_ADB[[:space:]]*device$"; then target=(-s "$TREAD_ADB"); fi
+on() { adb ${target[@]+"${target[@]}"} "$@"; }
+on get-state >/dev/null || { echo "No Peloton connected. See step 3 in README.md." >&2; exit 1; }
+
+(cd web && bun install --silent && bun run build)
+./gradlew --quiet assembleDebug
+on install -r app/build/outputs/apk/debug/app-debug.apk
+on shell appops set "$APP" SYSTEM_ALERT_WINDOW allow   # the floating Dashboard button
+on shell am start -n "$APP/.MainActivity"

@@ -16,3 +16,11 @@
 With another app in front during Just Run, the walk kept going and Peloton
 showed its own speed/incline bar on top. Speed knob, stop button and safety
 key all worked. This was tested with an active membership only.
+
+## Open questions
+
+- Does Just Run work after canceling? Third-party sites say yes; not confirmed
+  with Peloton.
+- Can another app read speed and incline?
+- Tread Lock re-locked once, 20 seconds after a correct code ("unlock timeout").
+  A second try worked. Cause not known.
