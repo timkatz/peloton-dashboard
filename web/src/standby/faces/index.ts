@@ -33,8 +33,13 @@ const pick = (...names: string[]) => names.map((name) => ({ id: name.toLowerCase
 
 const ART_CHOICES: FaceChoice[] = [
   { id: "collection", name: "Collection", values: catalog.map(({ id, name }) => ({ id, name })), initial: "vangogh", part: "Paintings" },
+  { id: "size", name: "Layout", values: [
+    { id: "canvas", name: "Full canvas" },
+    { id: "full-framed", name: "Full screen, framed" },
+    { id: "full-screen", name: "Full screen, cropped" },
+    ...pick("Large", "Medium", "Small"),
+  ], initial: "large", part: "Picture" },
   { id: "frame", name: "Frame", values: pick("None", "Black", "White", "Oak", "Walnut", "Gold"), initial: "none", part: "Picture" },
-  { id: "size", name: "Size", values: [{ id: "full-screen", name: "Full screen" }, { id: "full-framed", name: "Full, framed" }, ...pick("Large", "Medium", "Small")], initial: "large", part: "Picture" },
   { id: "order", name: "Order", values: [{ id: "in-order", name: "In order" }, { id: "shuffled", name: "Shuffled" }], initial: "in-order", part: "Paintings" },
   { id: "shapes", name: "Paintings shown", values: [{ id: "any", name: "Any shape" }, { id: "wide", name: "Wide ones only" }], initial: "any", part: "Picture" },
   { id: "fit", name: "When framed to the screen", values: [{ id: "balanced", name: "Trimmed a little" }, { id: "whole", name: "Whole painting" }, { id: "crop", name: "Fill the screen" }], initial: "balanced", part: "Picture" },

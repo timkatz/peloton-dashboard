@@ -12,6 +12,7 @@
   let changeEveryMs = $derived(EVERY_MS[o.every ?? ""] ?? 3 * 60_000);
   // "Screen edge": the screen's own bezel is the frame, and the mat runs out to it, as on a
   // picture-frame television. It needs a mat, so one is given if none was chosen.
+  let canvas = $derived(o.size === "canvas");
   let bezel = $derived(o.size === "full-framed" || o.frame === "bezel");
   // There the chosen frame runs round the edge of the screen, not round the picture.
   let chosenFrame = $derived(o.frame === "bezel" ? "none" : (o.frame ?? "none"));
@@ -66,10 +67,10 @@
   });
 </script>
 
-<div class={["sb", "wall-" + wall, "over-" + (o.labelstyle ?? "glass"), { full: o.size === "full-screen", bezel, whole: bezel && o.fit !== "crop", floats: briefly, faded: briefly && !fresh }]} style:--grow={o.fit === "whole" ? 1 : 1.3} style:--ar={ratio} style:--corner-zoom={({ "extra-small": 0.5, small: 0.7, medium: 1, large: 1.35, "extra-large": 1.75 } as Record<string, number>)[o.cornersize ?? "medium"] ?? 1} style:--label-zoom={({ "extra-small": 0.5, small: 0.7, medium: 1, large: 1.35, "extra-large": 1.75 } as Record<string, number>)[o.labelsize ?? "medium"] ?? 1} data-part="Wall" style:--scale={scale} style:--edge={({ none: "0cqh", thin: "2.4cqh", narrow: "5cqh", medium: "9cqh", wide: "15cqh" } as Record<string, string>)[mat] ?? "9cqh"} style:--rimw={RIM[rim] ?? "0cqh"} style:background-color={wallMat ? MAT_COLORS[matColor] : undefined}>
+<div class={["sb", "wall-" + wall, "over-" + (o.labelstyle ?? "glass"), { full: canvas || o.size === "full-screen", canvas, bezel, whole: bezel && o.fit !== "crop", floats: briefly, faded: briefly && !fresh }]} style:--grow={o.fit === "whole" ? 1 : 1.3} style:--ar={ratio} style:--corner-zoom={({ "extra-small": 0.5, small: 0.7, medium: 1, large: 1.35, "extra-large": 1.75 } as Record<string, number>)[o.cornersize ?? "medium"] ?? 1} style:--label-zoom={({ "extra-small": 0.5, small: 0.7, medium: 1, large: 1.35, "extra-large": 1.75 } as Record<string, number>)[o.labelsize ?? "medium"] ?? 1} data-part="Wall" style:--scale={scale} style:--edge={({ none: "0cqh", thin: "2.4cqh", narrow: "5cqh", medium: "9cqh", wide: "15cqh" } as Record<string, string>)[mat] ?? "9cqh"} style:--rimw={RIM[rim] ?? "0cqh"} style:background-color={wallMat ? MAT_COLORS[matColor] : undefined}>
   {#if work}
     <!-- The same picture, blurred, can fill the wall behind it so no screen shape leaves black bars. -->
-    {#if wall === "picture" && picture}<img class="backdrop" src={picture} alt="" />{/if}
+    {#if (canvas || wall === "picture") && picture}<img class="backdrop" src={picture} alt="" />{/if}
     {#if rim !== "none"}<div class="rim frame-{rim}"></div>{/if}
     <div class="hang">
       <div class="frame frame-{frame}" data-part="Picture">
@@ -250,8 +251,17 @@
     object-position: 50% 32%;
     box-shadow: none;
   }
-  .full .backdrop {
+  .full:not(.canvas) .backdrop {
     display: none;
+  }
+  /* Only the background fills by cropping. Keep the entire original in front. */
+  .canvas .work {
+    object-fit: contain;
+    object-position: center;
+  }
+  .canvas .frame, .canvas .mat {
+    outline: none;
+    box-shadow: none;
   }
   /* The label and clock float on plates of dark frosted glass, so white type stays readable
      over any painting, light or dark. */
@@ -272,7 +282,6 @@
   .full .sub {
     opacity: 0.9;
   }
-  /* nothing is hung until the picture has been examined and trimmed */
 
   /* where frame meets mat: the frame's inner lip casts a line of shade onto the mat */
   .frame:not(.frame-none) .mat {
@@ -298,20 +307,23 @@
     display: flex;
     flex-direction: column;
     gap: 0.4cqh;
+    overflow-wrap: anywhere;
   }
   .wall-picture .caption,
   .wall-picture .corner {
     text-shadow: 0 0.2cqh 1.2cqh rgba(0, 0, 0, 0.6);
   }
+  /* Scale with the face, including its small Settings preview. The size
+     controls below still zoom the label and clock independently. */
   .caption b {
-    font-size: max(3.8cqh, 1rem);
-    font-weight: 700;
+    font-size: max(10.5px, 3cqh + 4px);
+    font-weight: 600;
     line-height: 1.15;
     text-wrap: balance;
   }
   .caption span {
-    font-size: max(3cqh, 0.9rem);
-    font-weight: 500;
+    font-size: max(9.5px, 2.4cqh + 4px);
+    font-weight: 400;
     opacity: 0.85;
   }
   .corner {
@@ -320,14 +332,14 @@
     text-align: right;
   }
   .sub {
-    font-size: max(3cqh, 0.9rem);
+    font-size: max(9.5px, 2.4cqh + 4px);
     font-weight: 600;
     opacity: 0.85;
   }
 
   .time {
     font-family: var(--font-rounded);
-    font-size: max(7cqh, 1.4rem);
+    font-size: max(14px, 6cqh + 3px);
     line-height: 1;
     font-weight: 700;
   }
@@ -541,7 +553,7 @@
      two lines stand as tall as a title and its painter; on plates, both plates are made
      the same height, whatever each holds. */
   .time:not(:only-child) {
-    font-size: max(4.8cqh, 1.1rem);
+    font-size: max(12px, 4.2cqh + 3px);
   }
   .sb:is(.full, .floats) .foot {
     align-items: stretch;

@@ -7,12 +7,12 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
     <!-- Android 10 will not look for Bluetooth bands without this. Location itself is never read. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <!-- Only for the small floating "Dashboard" button. Off until granted. -->
+    <!-- Only for the small floating "Stride" button. Off until granted. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_dash"
-        android:label="Dashboard"
+        android:label="@string/app_name"
         android:theme="@style/Dash"
         android:usesCleartextTraffic="true">
         <!-- Not a HOME app on purpose: Peloton's launcher must stay the default. -->

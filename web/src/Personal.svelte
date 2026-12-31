@@ -30,6 +30,14 @@
 
   let face = $derived(standbyFaces.find((f) => f.id === prefs.face) ?? standbyFaces[0]!);
   let mine = $derived(prefs.faces[face.id]);
+  let artLayout = $derived(mine?.options.size ?? "large");
+  function showArtChoice(id: string) {
+    const unframed = artLayout === "canvas" || artLayout === "full-screen";
+    if (id === "fit") return artLayout === "full-framed";
+    if (id === "wall") return !unframed && artLayout !== "full-framed";
+    if (["frame", "mat", "matcolor"].includes(id)) return !unframed;
+    return true;
+  }
   function edit(change: (f: NonNullable<typeof mine>) => void) { set(() => { prefs.faces[face.id] ??= { options: {} }; change(prefs.faces[face.id]!); }); }
 
   let town = $state("");
@@ -87,9 +95,14 @@
     {#if face.art}
       <div class="section">
         {#each face.choices ?? [] as c (c.id)}
-          <div class="item"><span>{c.name}</span>
-            <Dropdown label={c.name} value={mine?.options[c.id] ?? c.initial} options={c.values} change={id => edit(f => (f.options[c.id] = id))} />
-          </div>
+          {#if showArtChoice(c.id)}
+            <div class="item"><span>{c.name}</span>
+              <Dropdown label={c.name} value={mine?.options[c.id] ?? c.initial} options={c.values} change={id => edit(f => (f.options[c.id] = id))} />
+            </div>
+            {#if c.id === "size" && artLayout === "canvas"}
+              <p class="canvas-note">Keeps the whole painting in view and fills the edges with its colors.</p>
+            {/if}
+          {/if}
         {/each}
       </div>
     {:else}

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Stride</string>
+    <color name="stride_background">#092E36</color>
+</resources>

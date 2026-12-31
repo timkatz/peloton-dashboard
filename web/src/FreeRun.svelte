@@ -12,7 +12,7 @@
 
 <section class="run" aria-label="Workout details">
   <header><strong>{session.mode === "run" ? "Free run" : "Free walk"}</strong>
-    <button onclick={close}>Dashboard</button></header>
+    <button onclick={close}>Stride</button></header>
   <div class="body">
     <div class="time">
       <span>{session.on ? "Elapsed time" : "Timer paused"}</span>

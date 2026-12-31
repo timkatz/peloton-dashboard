@@ -63,12 +63,12 @@ public class ReturnButtonService extends Service {
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
             getSystemService(NotificationManager.class).createNotificationChannel(
-                new NotificationChannel("return", "Dashboard button", NotificationManager.IMPORTANCE_MIN));
+                new NotificationChannel("return", getString(R.string.app_name) + " button", NotificationManager.IMPORTANCE_MIN));
             b = new Notification.Builder(this, "return");
         } else {
             b = new Notification.Builder(this);
         }
-        startForeground(1, b.setSmallIcon(R.drawable.ic_dash).setContentTitle("Dashboard button is on").build());
+        startForeground(1, b.setSmallIcon(R.drawable.ic_status).setContentTitle(getString(R.string.app_name) + " button is on").build());
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return; }
         addButton();
         running = this;
@@ -113,7 +113,7 @@ public class ReturnButtonService extends Service {
         float d = getResources().getDisplayMetrics().density;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         button = new TextView(this);
-        button.setText("‹  Dashboard");
+        button.setText("‹  " + getString(R.string.app_name));
         button.setTypeface(null, android.graphics.Typeface.BOLD);
         // Blue, so it is easy to find on Peloton's own dark screens.
         GradientDrawable blue = new GradientDrawable();

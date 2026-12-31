@@ -1,4 +1,4 @@
-# Peloton Dashboard
+# Stride for Peloton
 
 A home screen for Peloton tablets in the style of Apple's, sharing its look with [Hearth](https://github.com/timkatz/hearth). Nature walks, your apps, live heart rate, goals and streaks, an audiobook under the video, and a clock when nobody is using it.
 
@@ -84,7 +84,7 @@ cd peloton-dashboard
 bin/install
 ```
 
-This builds the app, installs it, turns on its floating **Dashboard** button, and opens it.
+This builds the app, installs it, turns on its floating **Stride** button, and opens it.
 
 ### 5. First time on the Peloton
 
@@ -111,11 +111,11 @@ adb uninstall dev.local.workoutdash
 
 ## Everyday use
 
-- **Come back from any app:** tap the floating **Dashboard** button on the left edge. Drag it up or down to move it.
+- **Come back from any app:** tap the floating **Stride** button on the left edge. Drag it up or down to move it.
 - **Leave a video or website:** tap **Close**. Over a video the buttons fade after a few seconds; tap anywhere to bring them back.
-- **Audiobook or music under a video:** open Audible or Spotify from the dock, sign in and start playing. The panel tucks away by itself and leaves a small player; tap its cover to open the panel again. Then pick a video. Videos start muted. In Peloton, Netflix and other apps, the same controls sit under the floating **Dashboard** button.
-- **Start:** choose **Walk** or **Run** at the top right, tap **Start**, and the dashboard starts its own timer. It never opens or starts a Peloton workout. In Free Walk or Free Run, tap **Mark lap** for a split. Tap **Dashboard** to browse and tap the timer to return. Pausing or finishing only affects recording.
-- **Art screensaver:** open **Settings > Clock & Screensaver > Art**. Choose a collection, frame, mat, labels and rotation interval. The tablet and companion include four works in each of twelve collections from Hearth’s public-domain museum cache. [Catalog and museum credits](web/src/standby/art.json).
+- **Audiobook or music under a video:** open Audible or Spotify from the dock, sign in and start playing. The panel tucks away by itself and leaves a small player; tap its cover to open the panel again. Then pick a video. Videos start muted. In Peloton, Netflix and other apps, the same controls sit under the floating **Stride** button.
+- **Start:** choose **Walk** or **Run** at the top right, tap **Start**, and the dashboard starts its own timer. It never opens or starts a Peloton workout. In Free Walk or Free Run, tap **Mark lap** for a split. Tap **Stride** to browse and tap the timer to return. Pausing or finishing only affects recording.
+- **Art screensaver:** open **Settings > Clock & Screensaver > Art**. Choose **Layout → Full canvas** to fit the entire painting and fill the edges with a blurred background. **Full screen, framed** adds a mat and frame with a choice of fit. **Full screen, cropped** fills every edge by trimming the picture. All layouts preserve the original proportions. The tablet and companion include four works in each of twelve collections from Hearth’s public-domain museum cache. [Catalog and museum credits](web/src/standby/art.json).
 - **Finish:** come back to the dashboard and tap **Finish**. Fix the minutes if they are off, check the miles against Peloton’s bar and save.
 
 ### People

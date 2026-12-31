@@ -6,8 +6,8 @@ android {
         applicationId 'dev.local.workoutdash'
         minSdk 24
         targetSdk 29
-        versionCode 11
-        versionName '2026.12.31'
+        versionCode 12
+        versionName '2026.12.31.1'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
