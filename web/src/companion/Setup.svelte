@@ -46,7 +46,7 @@
   let known = $derived(all.people.some((p) => p.id === editing?.id));
   let asked = $state("");
   let cropFile = $state<File | null>(null);
-  function choosePhoto(e: Event) { const i = e.currentTarget as HTMLInputElement; if (i.files?.[0]) cropFile = i.files[0]; i.value = ""; }
+  function choosePhoto(e: Event) { const i = e.currentTarget as HTMLInputElement; if (i.files?.[0]) { cropFile = i.files[0]; pane.scrollTop = 0; } i.value = ""; }
   async function usePhoto(blob: Blob) { if (editing) editing.photo = await toDataURL(blob); cropFile = null; }
   let code = $state("");
   let trouble = $state("");
@@ -112,7 +112,8 @@
             <label class="item blue"><span>{editing.photo ? "Change photo" : "Upload a photo"}</span><input class="file" type="file" accept="image/*" onchange={choosePhoto} /></label>
             {#if editing.photo}<button class="item danger" onclick={() => (editing!.photo = undefined)}><span>Remove photo</span></button>{/if}
           </div>
-          <div class="faces"><button aria-label="Initial" aria-pressed={!editing.avatar && !editing.photo} onclick={() => { editing!.avatar = undefined; editing!.photo = undefined; }}><Avatar person={{ id: editing.id, name: editing.name || "?" }} size="3rem" /></button>{#each CHARACTERS as c (c.id)}<button aria-label={c.name} aria-pressed={!editing.photo && editing.avatar === `art:${c.id}`} onclick={() => { editing!.avatar = editing!.avatar === `art:${c.id}` ? undefined : `art:${c.id}`; editing!.photo = undefined; }}><Avatar person={{ id: c.id, name: c.name, avatar: `art:${c.id}` }} size="3rem" /></button>{/each}</div>
+          {#if editing.photo && editing.photo !== all.people.find((p) => p.id === editing!.id)?.photo}<p>Your photo is ready. Choose Save to keep it.</p>{/if}
+          <div class="faces">{#if editing.photo}<button aria-label="Your photo" aria-pressed="true"><Avatar person={editing} size="3rem" /></button>{/if}<button aria-label="Initial" aria-pressed={!editing.avatar && !editing.photo} onclick={() => { editing!.avatar = undefined; editing!.photo = undefined; }}><Avatar person={{ id: editing.id, name: editing.name || "?" }} size="3rem" /></button>{#each CHARACTERS as c (c.id)}<button aria-label={c.name} aria-pressed={!editing.photo && editing.avatar === `art:${c.id}`} onclick={() => { editing!.avatar = editing!.avatar === `art:${c.id}` ? undefined : `art:${c.id}`; editing!.photo = undefined; }}><Avatar person={{ id: c.id, name: c.name, avatar: `art:${c.id}` }} size="3rem" /></button>{/each}</div>
           <div class="row"><button class="plain" onclick={() => (editing = null)}>Cancel</button>{#if known}<button class="plain danger" onclick={() => remove(editing!.id)}>{asked === editing.id ? "Tap again to delete" : "Delete"}</button>{/if}<button class="plain save" disabled={!editing.name.trim() || !(editing.goal > 0)} onclick={save}>Save</button></div>
           {#if asked === editing.id}<p>This deletes {editing.name} and all of their workouts, here and on every tablet.</p>{/if}
         {:else}
@@ -180,7 +181,7 @@
   .for { align-self: center; }
   .faces button { padding: 0; background: none; border-radius: 50%; }
   .faces [aria-pressed="true"] :global(.avatar) { outline: 2.5px solid #fff; outline-offset: 2.5px; }
-  .row .save { background: var(--accent); }
+  .row .plain.save { background: var(--accent); }
   .code { text-align: center; font-family: var(--font-rounded); font-size: 3.6rem; line-height: 1.1; font-weight: 700; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
   p { margin: 0; padding: 0 0.3rem; font-size: 0.9375rem; line-height: 1.45; color: var(--label-2); }
   p a { color: #5eb0ff; }
