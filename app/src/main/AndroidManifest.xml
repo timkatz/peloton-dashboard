@@ -28,6 +28,12 @@
             </intent-filter>
         </activity>
         <service android:name=".ReturnButtonService" android:exported="false" />
+        <!-- Where the camera app puts a new profile photo. -->
+        <provider
+            android:name=".PhotoProvider"
+            android:authorities="${applicationId}.photo"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -61,9 +61,10 @@ From reading Peloton's app code. Not yet proven with a live workout.
   on their own `at` timestamp, so two devices changing different things never
   clash. A cheap `/rev` check tells a device when to pull.
 - **Profile photos**: a person can upload a photo and circle-crop it
-  (`web/src/lib/PhotoCrop.svelte`). **On the tablet this does not work yet:**
-  `MainActivity` has no `onShowFileChooser`, so the picker cannot open. Use the
-  companion page. It's saved as a small data: URL on the
+  (`web/src/lib/PhotoCrop.svelte`). On the tablet,
+  `PhotoPicker.java` offers the gallery or the camera, and `PhotoProvider.java` is
+  the one private file the camera writes to. New in 0.7.1; **not yet tried on a
+  real Tread.** It's saved as a small data: URL on the
   person's record (`people.photo`, schema v4) and syncs like any other person
   field. `shared/sync.ts` caps it at 500 KB and only accepts jpeg/png.
 

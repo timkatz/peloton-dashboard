@@ -30,6 +30,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -74,6 +75,7 @@ public class MainActivity extends Activity {
     private boolean muted = true;
     private SidePlayer side;
     private MachineStats machine;
+    private PhotoPicker photos;
     private final ExecutorService net = Executors.newSingleThreadExecutor();
 
     @Override protected void onCreate(Bundle b) {
@@ -81,6 +83,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("dash", MODE_PRIVATE);
         heart = new HeartRate(getApplicationContext(), prefs);
         machine = new MachineStats(getApplicationContext());
+        photos = new PhotoPicker(this);
         headphones = new Headphones(getApplicationContext());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(Color.BLACK);
@@ -114,6 +117,12 @@ public class MainActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 return HOME.equals(u.getScheme() + "://" + u.getHost()) ? bundled(u.getPath()) : null;
+            }
+        });
+        dash.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                photos.open(callback);
+                return true;
             }
         });
         dash.loadUrl(HOME + "/index.html");
@@ -401,6 +410,11 @@ public class MainActivity extends Activity {
         if (side.isOpen()) side.back();
         else if (videoPage != null && playing == null && web.canGoBack()) web.goBack();
         else if (videoPage != null) closeVideo(); // on the home page, back does nothing
+    }
+
+    @Override protected void onActivityResult(int request, int code, Intent data) {
+        super.onActivityResult(request, code, data);
+        if (request == PhotoPicker.REQUEST) photos.result(code, data);
     }
 
     // ---- Lifecycle ----
