@@ -1,7 +1,13 @@
 // What the finished workouts add up to. Plain functions, so they can be tested.
 export type Mode = "walk" | "run" | "workout";
-export interface Workout { at: number; mode: Mode; minutes: number; miles?: number; bpm?: number; peak?: number }
-export type Span = "days" | "weeks" | "months";
+export interface Workout { at: number; mode: Mode; minutes: number; miles?: number; bpm?: number; peak?: number; more?: Record<string, string | number> }
+export type Kind = "walk" | "run" | "other";
+export const kindOf = (w: { mode: Mode }): Kind => (w.mode === "workout" ? "other" : w.mode);
+/** Checked: people with color blindness can tell any two apart. */
+export const COLORS: Record<Kind, string> = { walk: "#0a84ff", run: "#e8710a", other: "#199e70" };
+/** What to call it: a class by its title. */
+export const nameOf = (w: Workout) => String(w.more?.title ?? w.more?.kind ?? { walk: "Walk", run: "Run", workout: "Workout" }[w.mode])
+export type Span = "days" | "weeks" | "months" | "years";
 export type Measure = "minutes" | "miles" | "bpm";
 
 const day = (t: number | Date, add = 0) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + add); };
@@ -32,21 +38,23 @@ export function weekStreak(list: Workout[], now: Date, goal: number): number {
   return n;
 }
 
-export interface Bucket { from: Date; name: string; walk: number; run: number; count: number }
-/** One bucket per day, week or month, oldest first. "bpm" is an average, the others are sums. */
+export interface Bucket { from: Date; name: string; walk: number; run: number; other: number; count: number }
+const yearOf = (t: number | Date, add = 0) => new Date(new Date(t).getFullYear() + add, 0, 1);
+/** One bucket per day, week, month or year, oldest first. "bpm" is an average, the others are sums. */
 export function buckets(list: Workout[], now: Date, span: Span, measure: Measure): Bucket[] {
-  const [count, start] = span === "days" ? [28, day] as const : span === "weeks" ? [12, weekOf] as const : [12, monthOf] as const;
+  const [count, start] = span === "days" ? [28, day] as const : span === "weeks" ? [12, weekOf] as const : span === "months" ? [12, monthOf] as const
+    : [Math.min(15, Math.max(3, now.getFullYear() - new Date(list.reduce((n, w) => Math.min(n, w.at), now.getTime())).getFullYear() + 1)), yearOf] as const;
   return Array.from({ length: count }, (_, i) => {
     const from = start(now, i - count + 1);
     const inside = since(list, from, start(now, i - count + 2));
-    const value = (run: boolean) => {
-      const part = inside.filter((w) => (w.mode === "run") === run && w[measure]);
+    const value = (kind: Kind) => {
+      const part = inside.filter((w) => kindOf(w) === kind && w[measure]);
       const sum = part.reduce((n, w) => n + (w[measure] ?? 0), 0);
-      return measure === "bpm" && part.length ? Math.round(sum / part.length) : sum;
+      return measure === "bpm" && part.length ? Math.round(sum / part.length) : Math.round(sum * 100) / 100;
     };
-    const name = span === "months" ? from.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+    const name = span === "years" ? String(from.getFullYear()) : span === "months" ? from.toLocaleDateString(undefined, { month: "long", year: "numeric" })
       : (span === "weeks" ? "Week of " : "") + from.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    return { from, name, walk: value(false), run: value(true), count: inside.length };
+    return { from, name, walk: value("walk"), run: value("run"), other: value("other"), count: inside.length };
   });
 }
 

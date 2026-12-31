@@ -1,6 +1,7 @@
 <script lang="ts">
   // Settings: people and goals, tablets, the page's look, and the data itself.
   import { CHARACTERS } from "../../../shared/characters";
+  import { readHistory, withoutDoubles, type History } from "../../../shared/peloton";
   import type { Shared, SyncPerson } from "../../../shared/sync";
   import Avatar from "../lib/Avatar.svelte";
   import Icon from "../lib/Icon.svelte";
@@ -8,10 +9,12 @@
   import { PATTERNS, TINTS, tintById, tintStyle } from "../lib/wallpapers";
   import type { All, Look, Section } from "./types";
 
-  let { all, look = $bindable(), section = $bindable(), start, change, post, reload, onclose, onperson }: {
+  let { all, look = $bindable(), section = $bindable(), start, person, change, post, reload, onclose, onperson }: {
     all: All; look: Look; section: Section;
     /** Who to open first: a person's id, or "" for a new one. */
     start?: string;
+    /** Whose page is open. */
+    person?: string;
     change: (part: Partial<Shared>) => Promise<boolean>;
     post: (path: string, body: unknown) => Promise<any>;
     reload: () => Promise<void>; onclose: () => void; onperson: (id: string) => void;
@@ -49,6 +52,33 @@
     if (asked !== id) { asked = id; return; }
     try { await post("/api/forget", { id }); await reload(); } catch { trouble = "Can't reach the companion."; }
   }
+  // Peloton's own download, read here in the browser and shown before anything is saved.
+  // svelte-ignore state_referenced_locally
+  let whose = $state(person ?? all.people[0]?.id ?? "");
+  let read = $state.raw<History | null>(null);
+  let said = $state("");
+  let busy = $state(false);
+  let mine = $derived(all.workouts.filter((w) => w.person === whose));
+  let fresh = $derived.by(() => {
+    if (!read) return [];
+    const have = new Set(mine.map((w) => w.at)), gone = new Set(all.removed);
+    return withoutDoubles(read.workouts, mine).filter((w) => !have.has(w.at) && !gone.has(`${whose}:${w.at}`));
+  });
+  async function pick(e: Event & { currentTarget: HTMLInputElement }) {
+    const input = e.currentTarget, file = input.files?.[0];
+    said = ""; read = null;
+    if (!file) return;
+    try { read = readHistory(await file.text()); } catch { said = "That isn't Peloton's workouts file. If your Peloton language isn't English, switch it to English and download again."; }
+    input.value = ""; // so the same file can be chosen again
+  }
+  async function bring() {
+    busy = true;
+    const n = fresh.length;
+    const ok = await change({ workouts: fresh.map((w) => ({ ...w, person: whose })) });
+    busy = false;
+    if (ok) { read = null; said = `Added ${n.toLocaleString()} workouts.`; onperson(whose); } else said = "It could not be saved. Nothing was added.";
+  }
+  const month = (at: number) => new Date(at).toLocaleDateString(undefined, { month: "short", year: "numeric" });
   const day = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 </script>
 
@@ -90,6 +120,17 @@
           <div class="item"><span>Backups kept</span><span class="value">{all.backups.count} of 30</span></div>
           <a class="item blue" href="/api/export.csv" download>Download a spreadsheet</a>
         </div>
+        <div class="group"><span class="label">Bring in your Peloton history</span>
+          <div class="section">
+            {#if all.people.length > 1}<label class="item"><span>For</span><select bind:value={whose}>{#each all.people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>{/if}
+            {#if read}
+              <div class="item"><span class="two">{fresh.length ? `${fresh.length.toLocaleString()} new workouts` : "Nothing new in this file"}<small>{read.workouts.length.toLocaleString()} in the file{read.workouts.length ? `, ${month(read.workouts[0]!.at)} to ${month(read.workouts.at(-1)!.at)}` : ""}{read.skipped ? `. ${read.skipped} had no date or length` : ""}</small></span>
+                {#if fresh.length}<button class="add" disabled={busy || !whose} onclick={bring}>{busy ? "Adding…" : `Add to ${all.people.find((p) => p.id === whose)?.name ?? ""}`}</button>{/if}</div>
+            {/if}
+            <label class="item blue"><span>{read ? "Choose another file" : "Choose the file"}</span><input class="file" type="file" accept=".csv,text/csv" onchange={pick} /></label>
+          </div>
+          {#if said}<p>{said}</p>{/if}
+          <p>On a computer, sign in at <a href="https://members.onepeloton.com/profile/workouts" target="_blank" rel="noreferrer">members.onepeloton.com</a>, open your workouts and choose Download Workouts. Adding the same file again is safe.</p></div>
         <p>A copy is made once a day. The spreadsheet has everyone's workouts.</p>
       {/if}
       {#if trouble}<p>{trouble}</p>{/if}
@@ -130,6 +171,10 @@
   .choice[aria-pressed="true"] .thumb { box-shadow: 0 0 0 2.5px rgb(30, 30, 37), 0 0 0 4.5px #fff; }
   .code { text-align: center; font-family: var(--font-rounded); font-size: 3.6rem; line-height: 1.1; font-weight: 700; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
   p { margin: 0; padding: 0 0.3rem; font-size: 0.9375rem; line-height: 1.45; color: var(--label-2); }
+  p a { color: #5eb0ff; }
+  .file { position: absolute; width: 1px !important; height: 1px !important; opacity: 0; }
+  .item:has(.file:focus-visible) { outline: 2px solid #fff; outline-offset: -2px; }
+  .add { min-height: 2.5rem; padding: 0 1rem; border-radius: 999px; background: var(--accent); font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
   p b { color: #fff; }
   @media (max-width: 759px) {
     .split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 1rem; }

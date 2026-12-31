@@ -1,7 +1,7 @@
 <script lang="ts">
   // Everyone's workouts, on a phone or a computer.
   import { empty, workoutKey, type Shared, type SyncWorkout } from "../../../shared/sync";
-  import { buckets, cheer, dayStreak, thisWeek, total, weekStreak, type Measure, type Mode, type Span } from "../lib/activity";
+  import { buckets, cheer, COLORS, kindOf, nameOf, dayStreak, thisWeek, total, weekStreak, type Measure, type Mode, type Span } from "../lib/activity";
   import Avatar from "../lib/Avatar.svelte";
   import Icon from "../lib/Icon.svelte";
   import Sheet from "../lib/Sheet.svelte";
@@ -13,7 +13,7 @@
   let all = $state<All | null>(null);
   let trouble = $state(false);
   let who = $state(localStorage.getItem("who") ?? "");
-  let show = $state<"all" | "walk" | "run">("all");
+  let show = $state<"all" | "walk" | "run" | "other">("all");
   let span = $state<Span>("days");
   let measure = $state<Measure>("minutes");
   let sheet = $state<"" | "add" | "settings">("");
@@ -43,7 +43,8 @@
   let today = $derived(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12));
   let person = $derived(all?.people.find((p) => p.id === who) ?? all?.people[0]);
   let everything = $derived((all?.workouts ?? []).filter((w) => w.person === person?.id));
-  let list = $derived(show === "all" ? everything : everything.filter((w) => (w.mode === "run") === (show === "run")));
+  let list = $derived(show === "all" ? everything : everything.filter((w) => kindOf(w) === show));
+  let others = $derived(everything.some((w) => kindOf(w) === "other"));
   let week = $derived(thisWeek(everything, today));
   let done = $derived(total(week, "minutes"));
   let goal = $derived(person?.goal ?? 150);
@@ -82,7 +83,7 @@
       <section class="top">
         <button class="tile goal" onclick={() => settings("people", person!.id)}>
           <svg viewBox="-50 -50 100 100" fill="none" stroke-width="12" stroke-linecap="round" transform="rotate(-90)"><circle r="43" stroke="rgba(255,255,255,0.22)" />{#if done}<circle r="43" stroke="#a6ff3d" pathLength="100" stroke-dasharray="{Math.min(100, (done / goal) * 100)} 200" />{/if}</svg>
-          <span class="big">{done}</span><span class="tile-state">of {goal} min this week</span>
+          <span class="big">{Math.round(done)}</span><span class="tile-state">of {goal} min this week</span>
         </button>
         <div class="tile"><span class="big">{streak}</span><span class="tile-state">{person.streak === "weeks" ? (streak === 1 ? "week at goal" : "weeks at goal") : streak === 1 ? "day streak" : "days in a row"}</span></div>
         <div class="tile"><span class="big">{total(week, "miles").toFixed(1)}</span><span class="tile-state">miles this week</span></div>
@@ -91,11 +92,11 @@
       <div class="lower">
       <section class="panel graph">
         <div class="segs">
-        <div class="seg">{#each [["all", "All"], ["walk", "Walks"], ["run", "Runs"]] as const as [id, name] (id)}<button aria-pressed={show === id} onclick={() => (show = id)}>{name}</button>{/each}</div>
+        <div class="seg">{#each [["all", "All"], ["walk", "Walks"], ["run", "Runs"], ...(others ? [["other", "Other"]] as const : [])] as const as [id, name] (id)}<button aria-pressed={show === id} onclick={() => (show = id)}>{name}</button>{/each}</div>
         <div class="seg">{#each [["minutes", "Time"], ["miles", "Distance"], ["bpm", "Heart"]] as const as [id, name] (id)}<button aria-pressed={measure === id} onclick={() => (measure = id)}>{name}</button>{/each}</div>
-        <div class="seg">{#each [["days", "4 weeks"], ["weeks", "12 weeks"], ["months", "Year"]] as const as [id, name] (id)}<button aria-pressed={span === id} onclick={() => (span = id)}>{name}</button>{/each}</div>
+        <div class="seg">{#each [["days", "4 wk"], ["weeks", "12 wk"], ["months", "Year"], ["years", "All"]] as const as [id, name] (id)}<button aria-pressed={span === id} onclick={() => (span = id)}>{name}</button>{/each}</div>
         </div>
-        <div class="legend"><span><i style="background: #0a84ff"></i>Walks</span><span><i style="background: #e8710a"></i>Runs</span><em>{measure === "bpm" ? "Average BPM" : measure === "miles" ? "Miles" : "Minutes"} per {span.slice(0, -1)}</em></div>
+        <div class="legend"><span><i style="background: {COLORS.walk}"></i>Walks</span><span><i style="background: {COLORS.run}"></i>Runs</span>{#if others}<span><i style="background: {COLORS.other}"></i>Other</span>{/if}<em>{measure === "bpm" ? "Average BPM" : measure === "miles" ? "Miles" : "Minutes"} per {span.slice(0, -1)}</em></div>
         <div class="plot"><Trend fill data={buckets(list, today, span, measure)} {span} {measure} goal={span === "weeks" && measure === "minutes" && show === "all" ? goal : undefined} />{#if !list.length}<p class="none">Your graph starts with your first workout.</p>{/if}</div>
       </section>
       <section class="panel log">
@@ -103,8 +104,8 @@
         <div class="rows">
         {#each list.slice(-count).reverse() as w (w.at)}
           <div class="workout">
-            <i style="background: {w.mode === 'run' ? '#e8710a' : '#0a84ff'}"></i>
-            <div><b>{NAMES[w.mode]}</b><span>{new Date(w.at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span></div>
+            <i style="background: {COLORS[kindOf(w)]}"></i>
+            <div><b title={nameOf(w)}>{nameOf(w)}</b><span>{new Date(w.at).toLocaleDateString(undefined, new Date(w.at).getFullYear() === now.getFullYear() ? { weekday: "short", month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" })}</span></div>
             <div class="nums"><b>{w.minutes} min</b><span>{[w.miles && `${w.miles.toFixed(1)} mi`, w.bpm && `${w.bpm} BPM`].filter(Boolean).join(" · ")}</span></div>
             <button class:sure={asked === workoutKey(w)} onclick={() => { if (asked === workoutKey(w)) void change({ removed: [workoutKey(w)] }); else asked = workoutKey(w); }}>{asked === workoutKey(w) ? "Sure?" : "Delete"}</button>
           </div>
@@ -130,7 +131,7 @@
         <button class="save" onclick={saveWorkout}>Save</button>
       </Sheet>
     {:else if all}
-      <Setup {all} bind:look bind:section {start} {change} {post} reload={load} onclose={() => (sheet = "")} onperson={choose} />
+      <Setup {all} bind:look bind:section {start} {change} {post} reload={load} onclose={() => (sheet = "")} person={person?.id} onperson={choose} />
     {/if}
   </div>
 {/if}
@@ -166,6 +167,11 @@
   .add { min-height: 2.75rem; padding: 0 1.1rem; border-radius: 999px; background: var(--accent); font-weight: 600; }
   .workout { display: flex; align-items: center; gap: 0.8rem; min-height: 4rem; border-bottom: 0.5px solid var(--hairline); }
   .workout div { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
+  .workout > div { min-width: 0; }
+  .workout > div:first-of-type { flex: 1.4; }
+  .workout .nums span { white-space: nowrap; }
+  .workout .nums { flex: 0 0 auto; min-width: 7.2rem; }
+  .workout b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .workout span { font-size: 0.875rem; color: var(--label-2); }
   .workout button { min-width: 4.5rem; min-height: 2.75rem; padding: 0; background: none; text-align: right; font-size: 0.9375rem; color: var(--label-2); }
   .workout .sure { color: #ff6961; font-weight: 600; }

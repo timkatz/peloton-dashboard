@@ -73,12 +73,14 @@ public class MainActivity extends Activity {
     private String playing;
     private boolean muted = true;
     private SidePlayer side;
+    private MachineStats machine;
     private final ExecutorService net = Executors.newSingleThreadExecutor();
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("dash", MODE_PRIVATE);
         heart = new HeartRate(getApplicationContext(), prefs);
+        machine = new MachineStats(getApplicationContext());
         headphones = new Headphones(getApplicationContext());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(Color.BLACK);
@@ -408,6 +410,7 @@ public class MainActivity extends Activity {
         ReturnButtonService.setDashboardVisible(true);
         ReturnButtonService.start(this);
         heart.start();
+        machine.start();
         if (videoPage == null && !side.isOpen()) away(false);
         if (web != null) web.onResume();
     }
@@ -425,6 +428,7 @@ public class MainActivity extends Activity {
         side.close();
         net.shutdownNow();
         heart.stop();
+        machine.stop();
         headphones.close();
         dash.destroy();
         dash = null;

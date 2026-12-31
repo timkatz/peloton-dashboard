@@ -1,6 +1,6 @@
 // How tablets and the companion server agree on people and workouts. Pure functions, used by both.
 export interface SyncPerson { id: string; name: string; avatar?: string; goal: number; streak: "days" | "weeks"; /** When it was last changed. The newest wins. */ at: number }
-export interface SyncWorkout { person: string; at: number; mode: "walk" | "run" | "workout"; minutes: number; miles?: number; bpm?: number; peak?: number }
+export interface SyncWorkout { person: string; at: number; mode: "walk" | "run" | "workout"; minutes: number; miles?: number; bpm?: number; peak?: number; /** Anything else known about it, such as a class title. */ more?: Record<string, string | number> }
 export interface Shared {
   people: SyncPerson[];
   workouts: SyncWorkout[];
@@ -31,6 +31,12 @@ const within = (v: unknown, low: number, high: number): v is number => typeof v 
 const maybe = (v: unknown, high: number) => (within(v, 0, high) ? v : undefined);
 const list = (v: unknown, max: number): unknown[] => { if (!Array.isArray(v) || v.length > max) throw new Error("bad list"); return v; };
 
+function extras(v: unknown): SyncWorkout["more"] {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const good = Object.entries(v).filter(([k, x]) => /^[a-z_]{1,30}$/.test(k) && (text(x, 200) || (typeof x === "number" && Number.isFinite(x)))).slice(0, 30);
+  return good.length ? Object.fromEntries(good) as SyncWorkout["more"] : undefined;
+}
+
 /** Checks what came over the network. Throws when it is not what it should be. */
 export function parse(value: unknown): Shared {
   const v = value as Record<string, unknown>;
@@ -45,7 +51,7 @@ export function parse(value: unknown): Shared {
     workouts: list(v.workouts, 100_000).map((x) => {
       const w = x as SyncWorkout;
       if (!text(w?.person, 40) || !within(w.at, 0, 1e14) || !within(w.minutes, 0, 10_000)) throw new Error("bad workout");
-      return { person: w.person, at: w.at, mode: w.mode === "walk" || w.mode === "run" ? w.mode : "workout", minutes: w.minutes, miles: maybe(w.miles, 1000), bpm: maybe(w.bpm, 300), peak: maybe(w.peak, 300) };
+      return { person: w.person, at: w.at, mode: w.mode === "walk" || w.mode === "run" ? w.mode : "workout", minutes: w.minutes, miles: maybe(w.miles, 1000), bpm: maybe(w.bpm, 300), peak: maybe(w.peak, 300), more: extras(w.more) };
     }),
     removedPeople: ids(v.removedPeople),
     removed: ids(v.removed),

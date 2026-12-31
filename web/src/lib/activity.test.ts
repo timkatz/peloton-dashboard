@@ -36,3 +36,11 @@ test("the message is about the real numbers", () => {
   expect(cheer([ago(0, 160)], now, 150).text).toBe("10 min past it this week");
   expect(cheer([ago(1), ago(2)], now, 150).title).toBe("Make it 3 days");
 });
+test("other kinds are counted apart, and all years are shown", () => {
+  const list = [ago(0, 30, "workout"), ago(0, 20), { ...ago(0, 45, "run"), at: new Date(2021, 5, 1).getTime() }];
+  const today = buckets(list, now, "days", "minutes")[27]!;
+  expect([today.walk, today.run, today.other]).toEqual([20, 0, 30]);
+  const years = buckets(list, now, "years", "minutes");
+  expect(years.map((b) => b.name)).toEqual(["2021", "2022", "2023", "2024", "2025", "2026"]);
+  expect(years[0]!.run).toBe(45);
+});

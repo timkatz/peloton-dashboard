@@ -30,6 +30,7 @@ setInterval(backup, 60 * 60_000);
 const hash = (key: string) => new Bun.CryptoHasher("sha256").update(key).digest("hex");
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
+const EXTRA = ["title", "kind", "type", "coach", "live", "output_kj", "watts", "resistance", "cadence", "calories", "mph", "incline"];
 let pairing: { code: string; until: number; tries: number } | null = null;
 
 async function body(req: Request): Promise<Record<string, unknown>> {
@@ -49,8 +50,8 @@ async function page(req: Request): Promise<Response> {
     const cell = (v: unknown) => `"${String(v ?? "").replace(/^([=+\-@\t])/, "'$1").replaceAll('"', '""')}"`;
     const { people, workouts } = db.all();
     const names = new Map(people.map((p) => [p.id, p.name]));
-    const rows = workouts.map((w) => [names.get(w.person) ?? w.person, new Date(w.at).toISOString(), w.mode, w.minutes, w.miles, w.bpm, w.peak].map(cell).join(","));
-    return new Response(["person,started,kind,minutes,miles,average_bpm,highest_bpm", ...rows].join("\n") + "\n", { headers: { "content-type": "text/csv", "content-disposition": 'attachment; filename="workouts.csv"' } });
+    const rows = workouts.map((w) => [names.get(w.person) ?? w.person, new Date(w.at).toISOString(), w.mode, w.minutes, w.miles, w.bpm, w.peak, ...EXTRA.map((k) => w.more?.[k])].map(cell).join(","));
+    return new Response([`person,started,kind,minutes,miles,average_bpm,highest_bpm,${EXTRA.join(",").replace("kind", "discipline")}`, ...rows].join("\n") + "\n", { headers: { "content-type": "text/csv", "content-disposition": 'attachment; filename="workouts.csv"' } });
   }
   if (req.method === "POST" && pathname === "/api/change") {
     db.add(parse(await body(req)));

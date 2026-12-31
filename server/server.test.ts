@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { empty, merge, type Shared } from "../shared/sync";
@@ -83,4 +84,13 @@ test("a daily copy can be restored, and only the newest are kept", () => {
   const back = open(`${at}/restored.db`);
   expect(back.all().workouts).toEqual([walk]);
   back.close(); db.close();
+});
+test("a database from the first version is brought up to date with everything in it", () => {
+  const path = `${mkdtempSync(`${dir}/v-`)}/old.db`;
+  const old = open(path); old.add(one); old.close();
+  const raw = new Database(path); raw.exec("ALTER TABLE workouts DROP COLUMN more; PRAGMA user_version = 1;"); raw.close();
+  const now = open(path);
+  now.add({ ...empty(), workouts: [{ ...walk, at: 5, more: { title: "A class", calories: 90 } }] });
+  expect(now.all().workouts).toEqual([{ ...walk, at: 5, more: { title: "A class", calories: 90 } }, walk]);
+  now.close();
 });

@@ -38,7 +38,7 @@
   let done = $derived(total(thisWeek(history.list, today), "minutes"));
   let streak = $derived(prefs.streak === "days" ? dayStreak(history.list, today) : weekStreak(history.list, today, prefs.goal));
   let week = $derived(buckets(history.list, today, "days", "minutes").slice(-7));
-  let most = $derived(Math.max(1, ...week.map((b) => b.walk + b.run)));
+  let most = $derived(Math.max(1, ...week.map((b) => b.walk + b.run + b.other)));
   let words = $derived(cheer(history.list, today, prefs.goal));
   // A workout under way always shows, even when its widget was turned off.
   let widgets = $derived<WidgetId[]>(session.active && !prefs.widgets.includes("start") ? ["start", ...prefs.widgets] : prefs.widgets);
@@ -153,7 +153,7 @@
         </button>
       {:else if id === "trend"}
         <button class="tile" aria-label="Minutes each day this week" onclick={() => (ui.activity = true)}>
-          <span class="bars">{#each week as b (b.from.getTime())}<span><i style="height: {((b.walk + b.run) / most) * 100}%"></i>{b.from.toLocaleDateString(undefined, { weekday: "narrow" })}</span>{/each}</span>
+          <span class="bars">{#each week as b (b.from.getTime())}<span><i style="height: {((b.walk + b.run + b.other) / most) * 100}%"></i>{b.from.toLocaleDateString(undefined, { weekday: "narrow" })}</span>{/each}</span>
         </button>
       {:else if id === "cheer"}
         <button class="tile" onclick={() => (ui.activity = true)}><span class="tile-label"><span class="tile-name big">{words.title}</span><span class="tile-state">{words.text}</span></span></button>
