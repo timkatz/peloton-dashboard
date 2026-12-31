@@ -1,14 +1,16 @@
 <script lang="ts">
   // A person's picture: a character they chose, or their initial.
   import { characterOf } from "../../../shared/characters";
-  let { person, size = "6.5rem" }: { person: { id: string; name: string; avatar?: string; }; size?: string } = $props();
+  let { person, size = "6.5rem" }: { person: { id: string; name: string; avatar?: string; photo?: string }; size?: string } = $props();
   const COLORS = ["#5e5ce6", "#ff9f0a", "#30d158", "#ff375f", "#64d2ff", "#bf5af2", "#ffd60a", "#ac8e68"];
   let drawn = $derived(characterOf(person.avatar));
   let color = $derived(COLORS[[...person.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % COLORS.length]);
 </script>
 
 <span class="avatar" style:--size={size} style:background={color}>
-  {#if drawn}
+  {#if person.photo}
+    <img src={person.photo} alt="" />
+  {:else if drawn}
     <!-- one of Hearth's own characters: its drawing is ours, so it is safe to place as markup -->
     <svg viewBox="0 0 100 100" aria-hidden="true">{@html drawn.art}</svg>
   {:else if person.avatar}
@@ -38,6 +40,7 @@
     object-fit: cover;
     display: block;
   }
+  img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .character {
     font-size: calc(var(--size) * 0.56);
     line-height: 1;

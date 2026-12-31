@@ -1,11 +1,80 @@
 # peloton-dashboard
 
-Read README.md first, especially "Safety rules". They are hard limits.
+A screen for the Peloton Tread (and Bike) that works **without a Peloton
+subscription**. An Android tablet app shows the walk/run; a companion web app on
+asgard holds everyone's data and settings. Read README.md first — its "Safety
+rules" are hard limits, repeated below.
 
-- Read device settings from `.env`; never commit it, or serial numbers.
-- Look before changing anything on a machine. Ask before installing,
-  removing or changing settings.
-- Keep machine-specific facts in docs/devices/ and code in device profiles.
-- Do not run belt tests without the user standing on the side rails.
+## Safety — hard limits, never cross
 
-`MachineStats.java` only listens to Peloton's metrics service. That service also has calls that act on a workout. Never send them.
+- **Never control the machine.** No speed, incline, resistance, start or stop
+  commands. Ever.
+- **Never bypass, hide, or weaken** Tread Lock, the safety key, or the stop
+  button. Reading whether the key is in or out is fine; acting on the belt is not.
+- **Never ask for or log the Tread Lock code.** Don't screenshot the Tread during
+  a sign-in.
+- Peloton's own launcher stays the home screen. Landscape only.
+- **Ask before** installing or removing an app, changing a machine setting, or
+  any belt test. A belt test needs the user standing on the side rails. A past
+  "yes" does not cover the next time — ask again.
+- Never commit `.env` or serial numbers. This repo is **public** — no PII.
+
+## What can and can't be read natively
+
+From reading Peloton's app code. Not yet proven with a live workout.
+
+- The firmware service (`affernetservice`, `ITreadInterface`) has speed, incline
+  and key state, but its code checks the caller's signing certificate, so it
+  should refuse our app. We have not called it.
+- `workoutservices` `MetricsService` needs no permission and has speed, incline,
+  distance and heart rate. It appears to send them only during a Peloton
+  workout. We connected while idle and got nothing; a workout is untested.
+- `systempluginui` `SystemPluginMetricsService` feeds the on-screen speed bar and
+  shows no caller check. It may work without a workout, but its start calls may
+  do more than read. Untested: do not call it until that is understood.
+- `MachineStats.java` binds to that metrics service and only listens. That
+  service also has calls that act on a workout — **never send them.**
+
+## Tablet app (Android)
+
+- Plain Java, appId `dev.local.workoutdash`. A WebView loads the bundled Svelte
+  page from `app/src/main/assets/web`. Bridge is `window.Native`.
+- Build:
+  `export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ANDROID_HOME=/opt/homebrew/share/android-commandlinetools; ./gradlew assembleDebug`
+- adb over WiFi (Tread): `/opt/homebrew/share/android-commandlinetools/platform-tools/adb -s "$TREAD_ADB" ...` (address is in `.env`)
+- The home "Start" button runs **our own** timer — it does **not** open the
+  Peloton app. Keep it that way; the app should feel native.
+
+## Companion (web app + server, on asgard)
+
+- `server/` is a Bun server using `bun:sqlite`. Two ports: the **page** (8787 in
+  the container, no sign-in) and **tablet sync** (8788, pairing-code → Bearer
+  key). A Tailscale sidecar serves it at tailnet name `peloton`.
+- Everyone's workouts, people, and per-person settings live here. Daily backups.
+- Update a deployed copy, from its checkout on the server:
+  `git pull --ff-only && docker compose --profile tailscale up -d --build`
+- Keep real server names, addresses and paths out of this public repo.
+
+## Sync (two-way, newest change wins)
+
+- Workouts keyed `person:at`, with tombstones. People and each **setting** sync
+  on their own `at` timestamp, so two devices changing different things never
+  clash. A cheap `/rev` check tells a device when to pull.
+- **Profile photos**: a person can upload a photo and circle-crop it
+  (`web/src/lib/PhotoCrop.svelte`). **On the tablet this does not work yet:**
+  `MainActivity` has no `onShowFileChooser`, so the picker cannot open. Use the
+  companion page. It's saved as a small data: URL on the
+  person's record (`people.photo`, schema v4) and syncs like any other person
+  field. `shared/sync.ts` caps it at 500 KB and only accepts jpeg/png.
+
+## Build & test
+
+- `cd web; bun run check` (types), `bun run build` (tablet assets),
+  `bun run companion` (companion assets).
+- `bun test` from the repo root (server + sync).
+- `./gradlew assembleDebug` for the APK.
+
+## Keeping notes
+
+- Machine-specific facts go in `docs/devices/`; device code in its profile.
+- There is **no CLAUDE.md** — this file is the single instructions file.

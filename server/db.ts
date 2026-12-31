@@ -11,7 +11,7 @@ export function open(file: string) {
   // FULL: a workout that was answered "saved" survives a power cut.
   db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 5000;");
   const version = (db.query("PRAGMA user_version").get() as { user_version: number }).user_version;
-  if (version > 3) throw new Error(`${file} was made by a newer version of this server`);
+  if (version > 4) throw new Error(`${file} was made by a newer version of this server`);
   if (version < 1) db.transaction(() => db.exec(`
     CREATE TABLE people (id TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT, goal REAL NOT NULL, streak TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
     CREATE TABLE workouts (person TEXT NOT NULL, at INTEGER NOT NULL, mode TEXT NOT NULL, minutes REAL NOT NULL, miles REAL, bpm REAL, peak REAL, PRIMARY KEY (person, at)) STRICT;
@@ -21,13 +21,14 @@ export function open(file: string) {
     PRAGMA user_version = 1;`))();
   if (version < 2) db.transaction(() => db.exec("ALTER TABLE workouts ADD COLUMN more TEXT; PRAGMA user_version = 2;"))();
   if (version < 3) db.transaction(() => db.exec("CREATE TABLE settings (person TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (person, key)) STRICT; PRAGMA user_version = 3;"))();
+  if (version < 4) db.transaction(() => db.exec("ALTER TABLE people ADD COLUMN photo TEXT; PRAGMA user_version = 4;"))();
 
   const q = {
     goneWorkout: db.query("INSERT OR IGNORE INTO removed VALUES (?)"),
     gonePerson: db.query("INSERT OR IGNORE INTO removed_people VALUES (?)"),
     // The newest version of a person wins.
-    person: db.query(`INSERT INTO people SELECT $id, $name, $avatar, $goal, $streak, $at WHERE $id NOT IN (SELECT id FROM removed_people)
-      ON CONFLICT (id) DO UPDATE SET name = excluded.name, avatar = excluded.avatar, goal = excluded.goal, streak = excluded.streak, at = excluded.at WHERE excluded.at > people.at`),
+    person: db.query(`INSERT INTO people SELECT $id, $name, $avatar, $goal, $streak, $at, $photo WHERE $id NOT IN (SELECT id FROM removed_people)
+      ON CONFLICT (id) DO UPDATE SET name = excluded.name, avatar = excluded.avatar, photo = excluded.photo, goal = excluded.goal, streak = excluded.streak, at = excluded.at WHERE excluded.at > people.at`),
     setting: db.query(`INSERT INTO settings SELECT $person, $key, $value, $at WHERE $person NOT IN (SELECT id FROM removed_people)
       ON CONFLICT (person, key) DO UPDATE SET value = excluded.value, at = excluded.at WHERE excluded.at > settings.at`),
     workout: db.query(`INSERT OR IGNORE INTO workouts SELECT $person, $at, $mode, $minutes, $miles, $bpm, $peak, $more
@@ -59,7 +60,7 @@ export function open(file: string) {
       for (const id of s.removedPeople) q.gonePerson.run(id);
       if (s.removed.length) db.exec("DELETE FROM workouts WHERE person || ':' || at IN (SELECT id FROM removed)");
       if (s.removedPeople.length) db.exec("DELETE FROM workouts WHERE person IN (SELECT id FROM removed_people); DELETE FROM people WHERE id IN (SELECT id FROM removed_people); DELETE FROM settings WHERE person IN (SELECT id FROM removed_people);");
-      for (const p of s.people) q.person.run({ id: p.id, name: p.name, avatar: p.avatar ?? null, goal: p.goal, streak: p.streak, at: by(p.at) });
+      for (const p of s.people) q.person.run({ id: p.id, name: p.name, avatar: p.avatar ?? null, photo: p.photo ?? null, goal: p.goal, streak: p.streak, at: by(p.at) });
       for (const x of s.settings) q.setting.run({ person: x.person, key: x.key, value: JSON.stringify(x.value), at: by(x.at) });
       for (const w of s.workouts) q.workout.run({ person: w.person, at: Math.round(w.at), mode: w.mode, minutes: w.minutes, miles: w.miles ?? null, bpm: w.bpm ?? null, peak: w.peak ?? null, more: w.more ? JSON.stringify(w.more) : null });
       if (changes() !== before) count++;

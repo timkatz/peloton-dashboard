@@ -7,6 +7,8 @@
   import Icon from "../lib/Icon.svelte";
   import Sheet from "../lib/Sheet.svelte";
   import Personal from "../Personal.svelte";
+  import PhotoCrop from "../lib/PhotoCrop.svelte";
+  import { toDataURL } from "../lib/photo";
   import type { All, Section } from "./types";
 
   let { all, section = $bindable(), start, person, change, post, reload, onclose, onperson }: {
@@ -43,6 +45,9 @@
   let editing = $state<SyncPerson | null>(start === "" ? blank() : first ? { ...$state.snapshot(first) } : null);
   let known = $derived(all.people.some((p) => p.id === editing?.id));
   let asked = $state("");
+  let cropFile = $state<File | null>(null);
+  function choosePhoto(e: Event) { const i = e.currentTarget as HTMLInputElement; if (i.files?.[0]) cropFile = i.files[0]; i.value = ""; }
+  async function usePhoto(blob: Blob) { if (editing) editing.photo = await toDataURL(blob); cropFile = null; }
   let code = $state("");
   let trouble = $state("");
 
@@ -95,6 +100,7 @@
   <div class="split">
     <aside>{#each SECTIONS as s (s.id)}<button class:chosen={section === s.id} onclick={() => { section = s.id; asked = ""; trouble = ""; }}><span class="badge" style="background-color: {s.color}"><Icon name={s.icon} size="1.15rem" /></span>{s.name}</button>{/each}</aside>
     <div class="pane set" bind:this={pane}>
+    {#if cropFile}<div class="cropover"><PhotoCrop file={cropFile} onuse={usePhoto} oncancel={() => (cropFile = null)} /></div>{/if}
       {#if section === "people"}
         {#if editing}
           <div class="section">
@@ -102,7 +108,11 @@
             <label class="item"><span>Goal, minutes a week</span><input type="number" inputmode="numeric" min="10" bind:value={editing.goal} /></label>
             <div class="item"><span>Streak counts</span><div class="segments"><button aria-pressed={editing.streak === "days"} onclick={() => (editing!.streak = "days")}>Days in a row</button><button aria-pressed={editing.streak === "weeks"} onclick={() => (editing!.streak = "weeks")}>Weeks at goal</button></div></div>
           </div>
-          <div class="faces">{#each CHARACTERS as c (c.id)}<button aria-label={c.name} aria-pressed={editing.avatar === `art:${c.id}`} onclick={() => (editing!.avatar = editing!.avatar === `art:${c.id}` ? undefined : `art:${c.id}`)}><Avatar person={{ id: c.id, name: c.name, avatar: `art:${c.id}` }} size="3rem" /></button>{/each}</div>
+          <div class="section">
+            <label class="item blue"><span>{editing.photo ? "Change photo" : "Upload a photo"}</span><input class="file" type="file" accept="image/*" onchange={choosePhoto} /></label>
+            {#if editing.photo}<button class="item danger" onclick={() => (editing!.photo = undefined)}><span>Remove photo</span></button>{/if}
+          </div>
+          <div class="faces"><button aria-label="Initial" aria-pressed={!editing.avatar && !editing.photo} onclick={() => { editing!.avatar = undefined; editing!.photo = undefined; }}><Avatar person={{ id: editing.id, name: editing.name || "?" }} size="3rem" /></button>{#each CHARACTERS as c (c.id)}<button aria-label={c.name} aria-pressed={!editing.photo && editing.avatar === `art:${c.id}`} onclick={() => { editing!.avatar = editing!.avatar === `art:${c.id}` ? undefined : `art:${c.id}`; editing!.photo = undefined; }}><Avatar person={{ id: c.id, name: c.name, avatar: `art:${c.id}` }} size="3rem" /></button>{/each}</div>
           <div class="row"><button class="plain" onclick={() => (editing = null)}>Cancel</button>{#if known}<button class="plain danger" onclick={() => remove(editing!.id)}>{asked === editing.id ? "Tap again to delete" : "Delete"}</button>{/if}<button class="plain save" disabled={!editing.name.trim() || !(editing.goal > 0)} onclick={save}>Save</button></div>
           {#if asked === editing.id}<p>This deletes {editing.name} and all of their workouts, here and on every tablet.</p>{/if}
         {:else}
@@ -154,7 +164,8 @@
   aside button { display: flex; align-items: center; gap: 0.8rem; min-height: 3.1rem; padding: 0 0.8rem; border-radius: 0.9rem; background: none; font-size: 1rem; font-weight: 500; text-align: left; white-space: nowrap; }
   aside .chosen { background: var(--accent); }
   .badge { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 0.55rem; background-image: linear-gradient(rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0)); }
-  .pane { min-width: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 1.1rem; padding: 0.2rem; }
+  .pane { position: relative; min-width: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 1.1rem; padding: 0.2rem; }
+  .cropover { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 1rem; background: var(--material); backdrop-filter: var(--material-blur); }
   label.item input { box-sizing: border-box; width: 55%; height: 2.5rem; padding: 0 0.8rem; border: 0; border-radius: var(--r-control); background: var(--fill); color: #fff; color-scheme: dark; font: inherit; }
   .item { color: #fff; text-decoration: none; }
   .item.blue { color: #5eb0ff; }

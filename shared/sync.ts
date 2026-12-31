@@ -1,5 +1,5 @@
 // How tablets and the companion server agree on people and workouts. Pure functions, used by both.
-export interface SyncPerson { id: string; name: string; avatar?: string; goal: number; streak: "days" | "weeks"; /** When it was last changed. The newest wins. */ at: number }
+export interface SyncPerson { id: string; name: string; avatar?: string; /** A chosen photo, as a small data: URL. */ photo?: string; goal: number; streak: "days" | "weeks"; /** When it was last changed. The newest wins. */ at: number }
 export interface SyncWorkout { person: string; at: number; mode: "walk" | "run" | "workout"; minutes: number; miles?: number; bpm?: number; peak?: number; /** Anything else known about it, such as a class title. */ more?: Record<string, string | number> }
 /** One thing a person chose. Each is kept apart, so two devices changing different things never clash. */
 export interface SyncSetting { person: string; key: SettingKey; value: unknown; at: number }
@@ -40,6 +40,8 @@ export function merge(a: Shared, b: Shared): Shared {
 const text = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
 const within = (v: unknown, low: number, high: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= low && v <= high;
 const maybe = (v: unknown, high: number) => (within(v, 0, high) ? v : undefined);
+/** A profile photo: a small JPEG or PNG kept inline. Anything bigger or odd is dropped. */
+const photoData = (v: unknown) => (typeof v === "string" && /^data:image\/(jpeg|png);base64,/.test(v) && v.length <= 500_000 ? v : undefined);
 const list = (v: unknown, max: number): unknown[] => { if (!Array.isArray(v) || v.length > max) throw new Error("bad list"); return v; };
 
 function extras(v: unknown): SyncWorkout["more"] {
@@ -70,7 +72,7 @@ export function parse(value: unknown): Shared {
     people: list(v.people, 100).map((x) => {
       const p = x as SyncPerson;
       if (!text(p?.id, 40) || !text(p.name, 40) || !within(p.goal, 1, 10_000) || !within(p.at, 0, 1e14)) throw new Error("bad person");
-      return { id: p.id, name: p.name, avatar: text(p.avatar, 40) ? p.avatar : undefined, goal: p.goal, streak: p.streak === "weeks" ? "weeks" : "days", at: p.at };
+      return { id: p.id, name: p.name, avatar: text(p.avatar, 40) ? p.avatar : undefined, photo: photoData(p.photo), goal: p.goal, streak: p.streak === "weeks" ? "weeks" : "days", at: p.at };
     }),
     workouts: list(v.workouts, 100_000).map((x) => {
       const w = x as SyncWorkout;

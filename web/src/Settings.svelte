@@ -8,6 +8,8 @@
   import { bluetooth, native, type AppInfo, type Heart } from "./lib/native";
   import "./lib/settings.css";
   import Personal from "./Personal.svelte";
+  import PhotoCrop from "./lib/PhotoCrop.svelte";
+  import { toDataURL } from "./lib/photo";
   import Sheet from "./lib/Sheet.svelte";
   import { prefs, removePerson, save, session, ui, type Page } from "./lib/store.svelte";
 
@@ -27,6 +29,9 @@
   ];
 
   let sure = $state(false);
+  let cropFile = $state<File | null>(null);
+  function choosePhoto(e: Event) { const i = e.currentTarget as HTMLInputElement; if (i.files?.[0]) cropFile = i.files[0]; i.value = ""; }
+  async function usePhoto(blob: Blob) { me().photo = await toDataURL(blob); keepPeople(); cropFile = null; }
   let page = $derived(ui.settings);
   function set(change: () => void) { change(); save(); }
 
@@ -53,6 +58,7 @@
 </script>
 
 <Sheet title="Settings" wide onclose={() => (ui.settings = null)}>
+  {#if cropFile}<div class="cropover"><PhotoCrop file={cropFile} onuse={usePhoto} oncancel={() => (cropFile = null)} /></div>{/if}
   <div class="split">
     <aside>
       <button class="who" class:chosen={page === "profile"} onclick={() => { sure = false; ui.settings = "profile"; }}><Avatar person={me()} size="2.75rem" /><span><b>{me().name}</b>Profile</span></button>
@@ -68,9 +74,13 @@
           <button class="item" disabled={session.active} onclick={() => { ui.settings = null; people.choosing = true; }}><span>Switch or add a person</span><span class="value">{session.active ? "After this workout" : `${people.list.length} on this tablet`}</span></button>
         </div>
         <div class="group"><span class="label">Picture</span>
+          <div class="section">
+            <label class="item blue"><span>{me().photo ? "Change photo" : "Upload a photo"}</span><input class="file" type="file" accept="image/*" onchange={choosePhoto} /></label>
+            {#if me().photo}<button class="item danger" onclick={() => { delete me().photo; keepPeople(); }}><span>Remove photo</span></button>{/if}
+          </div>
           <div class="faces">
-            <button aria-label="My initial" aria-pressed={!me().avatar} onclick={() => { delete me().avatar; keepPeople(); }}><Avatar person={{ id: me().id, name: me().name }} size="4rem" /></button>
-            {#each CHARACTERS as c (c.id)}<button aria-label={c.name} aria-pressed={me().avatar === `art:${c.id}`} onclick={() => { me().avatar = `art:${c.id}`; keepPeople(); }}><Avatar person={{ id: c.id, name: c.name, avatar: `art:${c.id}` }} size="4rem" /></button>{/each}
+            <button aria-label="My initial" aria-pressed={!me().avatar && !me().photo} onclick={() => { delete me().avatar; delete me().photo; keepPeople(); }}><Avatar person={{ id: me().id, name: me().name }} size="4rem" /></button>
+            {#each CHARACTERS as c (c.id)}<button aria-label={c.name} aria-pressed={!me().photo && me().avatar === `art:${c.id}`} onclick={() => { me().avatar = `art:${c.id}`; delete me().photo; keepPeople(); }}><Avatar person={{ id: c.id, name: c.name, avatar: `art:${c.id}` }} size="4rem" /></button>{/each}
           </div>
         </div>
         {#if people.list.length > 1}
@@ -151,6 +161,7 @@
   aside .who { min-height: 4rem; margin-bottom: 0.4rem; }
   .who span:last-child { display: flex; flex-direction: column; font-size: 0.875rem; font-weight: 400; color: var(--label-2); }
   .who b { font-size: 1.125rem; color: #fff; }
+  .cropover { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 1.5rem; border-radius: inherit; background: var(--material); backdrop-filter: var(--material-blur); }
   .faces { display: flex; flex-wrap: wrap; gap: 0.9rem; padding: 0.4rem; }
   .faces button { padding: 0; background: none; border-radius: 50%; }
   .faces [aria-pressed="true"] :global(.avatar) { outline: 2.5px solid #fff; outline-offset: 3px; }

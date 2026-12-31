@@ -20,10 +20,10 @@ const post = (url: string, key: string, body: unknown) => new Promise<{ status: 
 
 // What each person looked like when last in step, to notice a change and when it happened.
 type Seen = Record<string, { sig: string; at: number }>;
-const sigOf = (p: Omit<SyncPerson, "at">) => JSON.stringify([p.name, p.avatar ?? "", p.goal, p.streak]);
-function person(p: { id: string; name: string; avatar?: string }): Omit<SyncPerson, "at"> {
+const sigOf = (p: Omit<SyncPerson, "at">) => JSON.stringify([p.name, p.avatar ?? "", p.photo ?? "", p.goal, p.streak]);
+function person(p: { id: string; name: string; avatar?: string; photo?: string }): Omit<SyncPerson, "at"> {
   const own = p.id === people.current ? prefs : stored<Partial<typeof prefs>>(keyFor("dash", p.id), {});
-  return { id: p.id, name: p.name, avatar: p.avatar, goal: own.goal ?? 150, streak: own.streak ?? "days" };
+  return { id: p.id, name: p.name, avatar: p.avatar, photo: p.photo, goal: own.goal ?? 150, streak: own.streak ?? "days" };
 }
 const workoutsOf = (id: string) => (id === people.current ? $state.snapshot(history.list) : stored<Workout[]>(keyFor("history", id), []));
 
@@ -83,6 +83,7 @@ function take(sent: Shared, got: Shared) {
     }
     here.name = p.name;
     here.avatar = p.avatar;
+    here.photo = p.photo;
     if (p.id === people.current) { prefs.goal = p.goal; prefs.streak = p.streak; save(); }
     else put(keyFor("dash", p.id), { ...stored(keyFor("dash", p.id), {}), goal: p.goal, streak: p.streak });
     seen[p.id] = { sig: sigOf(p), at: p.at };

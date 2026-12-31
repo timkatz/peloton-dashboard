@@ -1,6 +1,6 @@
 // Who uses this tablet, and who is using it now. Everything a person changes or records is
 // kept under their own key.
-export interface Person { id: string; name: string; avatar?: string }
+export interface Person { id: string; name: string; avatar?: string; photo?: string }
 
 const query = new URLSearchParams(location.search);
 export const demo = query.has("demo");

@@ -88,7 +88,7 @@ test("a daily copy can be restored, and only the newest are kept", () => {
 test("a database from the first version is brought up to date with everything in it", () => {
   const path = `${mkdtempSync(`${dir}/v-`)}/old.db`;
   const old = open(path); old.add(one); old.close();
-  const raw = new Database(path); raw.exec("ALTER TABLE workouts DROP COLUMN more; DROP TABLE settings; PRAGMA user_version = 1;"); raw.close();
+  const raw = new Database(path); raw.exec("ALTER TABLE workouts DROP COLUMN more; DROP TABLE settings; ALTER TABLE people DROP COLUMN photo; PRAGMA user_version = 1;"); raw.close();
   const now = open(path);
   now.add({ ...empty(), workouts: [{ ...walk, at: 5, more: { title: "A class", calories: 90 } }] });
   expect(now.all().workouts).toEqual([{ ...walk, at: 5, more: { title: "A class", calories: 90 } }, walk]);
@@ -107,5 +107,17 @@ test("each setting is kept apart, checked, and a clock that is ahead does not wi
   expect(db.rev()).toBe(after);
   const { settings: _, ...old } = empty();
   expect(parse(old).settings).toEqual([]);
+  db.close();
+});
+
+test("a profile photo is kept, and a bad or huge one is dropped", () => {
+  const db = open(":memory:"), ok = "data:image/jpeg;base64,/9j/abcDEF+/=";
+  db.add(parse({ ...empty(), people: [
+    { id: "a", name: "A", photo: ok, goal: 150, streak: "days", at: 1 },
+    { id: "b", name: "B", photo: "https://evil/x.jpg", goal: 150, streak: "days", at: 1 },
+    { id: "c", name: "C", photo: "data:image/jpeg;base64," + "A".repeat(600_000), goal: 150, streak: "days", at: 1 },
+  ] }));
+  const by = Object.fromEntries(db.all().people.map((p) => [p.id, p.photo]));
+  expect(by).toEqual({ a: ok, b: undefined, c: undefined });
   db.close();
 });

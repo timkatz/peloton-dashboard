@@ -114,9 +114,9 @@ export function switchTo(id: string) {
   history.list = demo ? [] : stored<Workout[]>(keyFor("history"), []);
   native.heartPerson(keyFor(""));
 }
-export function addPerson(name: string, avatar?: string) {
+export function addPerson(name: string, avatar?: string, photo?: string) {
   if (session.active) return;
-  const person: Person = { id: `p${Date.now()}`, name, avatar };
+  const person: Person = { id: `p${Date.now()}`, name, avatar, photo };
   // The town and the clock belong to the house, so a new person starts with them set.
   const { place, clock24, idleSeconds, dock } = $state.snapshot(prefs);
   people.list.push(person);

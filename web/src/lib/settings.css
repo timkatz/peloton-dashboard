@@ -24,6 +24,7 @@
 .set .chips button { min-height: 2.75rem; padding: 0 1.05rem; border-radius: 0.8rem; background: var(--fill); font-size: 1rem; font-weight: 500; }
 .set .chips button[aria-pressed="true"] { background: #fff; color: #1c1c1e; }
 .set .preview { width: 26rem; aspect-ratio: 16 / 9; align-self: center; border-radius: 1.2rem; overflow: hidden; box-shadow: 0 0 0 1px var(--hairline); }
+.set .file { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .set p { margin: 0; padding: 0 0.3rem; font-size: 0.9375rem; line-height: 1.45; color: var(--label-2); }
 .set form input { flex: 3; min-width: 0; }
 @media (max-width: 759px) {

@@ -4,26 +4,34 @@
   import Avatar from "./lib/Avatar.svelte";
   import { people } from "./lib/people.svelte";
   import { addPerson, switchTo } from "./lib/store.svelte";
+  import PhotoCrop from "./lib/PhotoCrop.svelte";
+  import { toDataURL } from "./lib/photo";
   let adding = $state(false);
   let name = $state("");
   let avatar = $state<string | undefined>(undefined);
+  let photo = $state<string | undefined>(undefined);
+  let cropFile = $state<File | null>(null);
+  function choosePhoto(e: Event) { const i = e.currentTarget as HTMLInputElement; if (i.files?.[0]) cropFile = i.files[0]; i.value = ""; }
+  async function usePhoto(blob: Blob) { photo = await toDataURL(blob); cropFile = null; }
   function add() {
-    if (name.trim()) addPerson(name.trim(), avatar);
+    if (name.trim()) addPerson(name.trim(), avatar, photo);
   }
 </script>
 
 <div class="picker" class:adding role="dialog" aria-label="Who's this?">
+  {#if cropFile}<div class="cropover"><PhotoCrop file={cropFile} onuse={usePhoto} oncancel={() => (cropFile = null)} /></div>{/if}
   {#if adding}
     <!-- Kept near the top, clear of the on-screen keyboard. -->
     <form onsubmit={(e) => { e.preventDefault(); add(); }}>
-      <Avatar person={{ id: name || "?", name: name || "?", avatar }} size="4.5rem" />
+      <Avatar person={{ id: name || "?", name: name || "?", avatar, photo }} size="4.5rem" />
       <!-- svelte-ignore a11y_autofocus -->
       <input placeholder="Name" maxlength="20" autocomplete="off" bind:value={name} autofocus />
       <button class="go" disabled={!name.trim()}>Add</button>
       <button type="button" class="quiet" onclick={() => (adding = false)}>Cancel</button>
     </form>
+    <label class="upload"><input type="file" accept="image/*" onchange={choosePhoto} />{photo ? "Change photo" : "Upload a photo"}</label>
     <div class="characters">
-      {#each CHARACTERS as c (c.id)}<button aria-label={c.name} aria-pressed={avatar === `art:${c.id}`} onclick={() => (avatar = avatar === `art:${c.id}` ? undefined : `art:${c.id}`)}><Avatar person={{ id: c.id, name: c.name, avatar: `art:${c.id}` }} size="5rem" /></button>{/each}
+      {#each CHARACTERS as c (c.id)}<button aria-label={c.name} aria-pressed={!photo && avatar === `art:${c.id}`} onclick={() => { avatar = avatar === `art:${c.id}` ? undefined : `art:${c.id}`; photo = undefined; }}><Avatar person={{ id: c.id, name: c.name, avatar: `art:${c.id}` }} size="5rem" /></button>{/each}
     </div>
   {:else}
     <h1>Who's this?</h1>
@@ -38,6 +46,9 @@
 </div>
 
 <style>
+  .cropover { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; padding: 1.5rem; background: rgba(8, 8, 12, 0.82); backdrop-filter: blur(12px); }
+  .upload { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.1rem; border-radius: 0.85rem; background: var(--fill); font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+  .upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   .picker { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4rem; padding: 2rem; background: radial-gradient(120% 90% at 50% 0%, #23243a, #0b0b12); overflow-y: auto; animation: fade-in 220ms ease; }
   .adding { justify-content: flex-start; gap: 1.6rem; }
   h1 { margin: 0; font-size: 3rem; font-weight: 700; letter-spacing: -0.02em; }
