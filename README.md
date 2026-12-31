@@ -35,7 +35,9 @@ To find your model, on the tablet open **Settings > Device Settings > System > A
 | Nature videos | Worked in version 0.1 |
 | Peloton's walk, speed bar, speed knob, stop button and safety key with another app in front | Worked, tested with a different launcher and an active membership |
 | Walk and run modes, goals, streaks, activity graphs | Built, not yet installed on the Tread |
-| Heart rate, Bluetooth page, Audible, Spotify, Plex, the floating button | Built, not yet proven |
+| Heart rate from a WHOOP band | Works |
+| An Audible book playing under a video | Works |
+| Bluetooth page, Spotify, Plex, the floating button, other heart rate bands | Built, not yet proven |
 | Anything after canceling a Peloton membership | Not tested |
 
 ## Install
@@ -108,8 +110,8 @@ adb uninstall dev.local.workoutdash
 ## Everyday use
 
 - **Come back from any app:** tap the floating **Dashboard** button on the left edge. Drag it up or down to move it.
-- **Leave a video or website:** tap **Close**.
-- **Audiobook or music under a video:** open Audible or Spotify from the dock, sign in, start playing, tap **Done**, then pick a video. Videos start muted.
+- **Leave a video or website:** tap **Close**. Over a video the buttons fade after a few seconds; tap anywhere to bring them back.
+- **Audiobook or music under a video:** open Audible or Spotify from the dock, sign in and start playing. The panel tucks away by itself and leaves a small player; tap its cover to open the panel again. Then pick a video. Videos start muted.
 - **Start:** choose **Walk** or **Run** at the top right, tap **Start**, then choose Just Run in Peloton. The dashboard's timer starts when you tap.
 - **Finish:** come back to the dashboard and tap **Finish**. Fix the minutes if they are off, add the miles from Peloton's bar if you like, and save.
 

@@ -7,7 +7,7 @@
   import { dateText, timeText } from "./lib/format";
   import { hold } from "./lib/hold";
   import Icon from "./lib/Icon.svelte";
-  import { heart, installed, isTread, native } from "./lib/native";
+  import { audio, heart, installed, isTread, native } from "./lib/native";
   import Settings from "./Settings.svelte";
   import { SITES } from "./lib/sites";
   import { elapsed, history, look, pauseSession, prefs, save, session, startSession, ui, weather, type WidgetId } from "./lib/store.svelte";
@@ -18,6 +18,7 @@
 
   let apps = $state(installed());
   let pulse = $state(heart());
+  let sound = $state(audio());
   let current = $derived(look());
   let group = $derived(GROUPS[prefs.groups[prefs.mode] ?? 0] ?? GROUPS[0]!);
   let face = $derived(standbyFaces.find((f) => f.id === prefs.face) ?? standbyFaces[0]!);
@@ -49,11 +50,12 @@
   window.dashAway = (away) => {
     ui.away = away;
     touched = Date.now();
-    if (!away) apps = installed();
+    if (!away) { apps = installed(); sound = audio(); }
   };
   setInterval(() => {
     if (ui.away) return;
     pulse = heart();
+    sound = audio();
     if (prefs.idleSeconds && !ui.standby && !ui.finish && Date.now() - touched > prefs.idleSeconds * 1000) {
       ui.settings = null;
       ui.apps = false;
@@ -84,6 +86,17 @@
       {dateText(clock.now)}
       {#if weather.temperature !== null}<span>{weather.temperature}° {weather.condition}</span>{/if}
     </div>
+    {#if sound.open}
+      <div class="playing glass-edge">
+        <button class="what" aria-label="Open {sound.app}" onclick={() => native.audioDo("open")}>
+          {#if sound.art}<img src={sound.art} alt="" />{:else}<AppIcon id="site:{sound.app}" size="2.75rem" />{/if}
+          <span><b>{sound.title}</b><em>{sound.author}</em></span>
+        </button>
+        <button class="key" onclick={() => native.audioDo("back")}>{sound.app === "spotify" ? "Back" : "−30"}</button>
+        <button class="key" aria-label={sound.playing ? "Pause" : "Play"} onclick={() => { sound.playing = !sound.playing; native.audioDo("toggle"); }}><Icon name={sound.playing ? "pause" : "play"} size="1.6rem" /></button>
+        <button class="key" onclick={() => native.audioDo("next")}>{sound.app === "spotify" ? "Next" : "+30"}</button>
+      </div>
+    {/if}
     {#if isTread}
       <div class="modes glass-edge">
         <button aria-pressed={prefs.mode === "walk"} disabled={session.active} onclick={() => { prefs.mode = "walk"; save(); }}>Walk</button>
@@ -221,12 +234,21 @@
   .screen { position: relative; box-sizing: border-box; height: 100%; padding: 1.5rem 2rem 1rem; display: flex; flex-direction: column; gap: 1.1rem; overflow: hidden; }
   header { display: flex; align-items: baseline; gap: 1.4rem; }
   .time { font-size: 5rem; line-height: 0.95; font-weight: 300; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-  .date { display: flex; gap: 1.2rem; font-size: 1.35rem; font-weight: 500; color: var(--ink-2); }
+  .date { white-space: nowrap; display: flex; gap: 1.2rem; font-size: 1.35rem; font-weight: 500; color: var(--ink-2); }
   .widgets { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--n) - 1) * 1rem) / var(--n)); gap: 1rem; height: 9.75rem; flex-shrink: 0; margin: 0 -2rem -1.5rem; padding: 0 2rem 1.5rem; overflow-x: auto; scrollbar-width: none; }
   .widgets:empty { display: none; }
   .number { font-family: var(--font-rounded); font-size: 3.1rem; line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .number small { margin-left: 0.3rem; font-size: 1rem; letter-spacing: 0; color: var(--ink-2); }
   .buttons { display: flex; align-items: center; gap: 0.7rem; }
+  .playing { position: relative; margin-left: auto; align-self: center; display: flex; align-items: center; padding: 0.3rem; border-radius: 1.1rem; background: var(--glass); backdrop-filter: var(--blur); animation: fade-in 260ms ease-out; }
+  .playing + .modes { margin-left: 0; }
+  .playing button { background: none; }
+  .what { display: flex; align-items: center; gap: 0.7rem; padding: 0; text-align: left; }
+  .what img { width: 2.75rem; height: 2.75rem; border-radius: 0.65rem; object-fit: cover; }
+  .what span { width: 8.5rem; display: flex; flex-direction: column; }
+  .what b, .what em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; font-weight: 600; }
+  .what em { font-size: 0.8125rem; font-style: normal; font-weight: 400; color: var(--ink-2); }
+  .key { min-width: 2.75rem; height: 2.75rem; padding: 0 0.4rem; display: flex; align-items: center; justify-content: center; font-weight: 600; }
   .modes { position: relative; margin-left: auto; align-self: center; display: flex; padding: 0.25rem; border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); }
   .modes button { min-height: 2.9rem; padding: 0 1.6rem; border-radius: 999px; background: none; font-size: 1.0625rem; font-weight: 600; }
   .modes button[aria-pressed="true"] { background: var(--tile-on); color: var(--tint-ink); }

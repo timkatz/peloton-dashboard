@@ -20,11 +20,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
-import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -45,7 +45,6 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String HOME = "https://dash.local";
-    private static final String AUDIBLE = "https://www.audible.com/", SPOTIFY = "https://open.spotify.com/";
     private static final Set<String> HIDDEN = new HashSet<>(Arrays.asList(
         "com.leanbitlab.ltvL", "com.android.traceur", "com.android.webview", "com.android.webview.devtools"));
 
@@ -61,12 +60,7 @@ public class MainActivity extends Activity {
     private LinearLayout bar;
     private String playing;
     private boolean muted = true;
-    /** Audible or Spotify. Once opened it stays alive, off to the side, so it plays on under anything. */
-    private String bookUrl;
-    private FrameLayout bookPage;
-    private WebView book;
-    private LinearLayout player;
-    private TextView playerButton;
+    private SidePlayer side;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -77,6 +71,13 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
         root = new FrameLayout(this);
+        side = new SidePlayer(this, root, new SidePlayer.Host() {
+            @Override public void changed() {
+                if (dash != null) away(side.isOpen() || videoPage != null);
+                if (playing != null) controls(true);
+            }
+            @Override public boolean covered() { return videoPage != null; }
+        });
         root.setBackgroundColor(Color.BLACK);
         root.addView(home());
         setContentView(root);
@@ -141,6 +142,9 @@ public class MainActivity extends Activity {
             }
             return list.toString();
         }
+        @JavascriptInterface public String audio() { return side.now(); }
+        /** "toggle", "back", "next", or "open" for the full panel. */
+        @JavascriptInterface public void audioDo(String what) { ui.post(() -> { if ("open".equals(what)) side.show(null); else side.act(what); }); }
         @JavascriptInterface public String machine() { return DeviceProfile.current().kind; }
         @JavascriptInterface public void openApp(String id) {
             ui.post(() -> {
@@ -152,7 +156,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openVideo(String id, String title) {
             if (id.matches("[A-Za-z0-9_-]{11}")) ui.post(() -> play(id));
         }
-        @JavascriptInterface public void openSite(String url) { if (url.startsWith("https://")) ui.post(() -> { if (url.startsWith(AUDIBLE) || url.startsWith(SPOTIFY)) openBook(url); else site(url); }); }
+        @JavascriptInterface public void openSite(String url) { if (url.startsWith("https://")) ui.post(() -> { if (SidePlayer.owns(url)) side.show(url); else site(url); }); }
         @JavascriptInterface public void openSystem(String page) {
             String a = "bluetooth".equals(page) ? Settings.ACTION_BLUETOOTH_SETTINGS : "wifi".equals(page) ? Settings.ACTION_WIFI_SETTINGS
                 : "sound".equals(page) ? Settings.ACTION_SOUND_SETTINGS : "location".equals(page) ? Settings.ACTION_LOCATION_SOURCE_SETTINGS
@@ -199,111 +203,28 @@ public class MainActivity extends Activity {
         web.loadUrl(url);
     }
 
-    // ---- Audible and Spotify, playing on under videos, the home page and Peloton ----
+    // ---- Buttons over a video fade away, and any touch brings them back ----
 
-    private void openBook(String url) {
-        if (!url.equals(bookUrl)) closeBook(); // one at a time
-        bookUrl = url;
-        if (bookPage == null) {
-            bookPage = new FrameLayout(this);
-            bookPage.setBackgroundColor(Color.BLACK);
-            book = new WebView(this);
-            book.getSettings().setJavaScriptEnabled(true);
-            book.getSettings().setDomStorageEnabled(true);
-            book.getSettings().setMediaPlaybackRequiresUserGesture(false);
-            book.getSettings().setAllowFileAccess(false);
-            book.getSettings().setUseWideViewPort(true);
-            book.getSettings().setLoadWithOverviewMode(true);
-            // Both only offer their web players to computers.
-            book.getSettings().setUserAgentString(book.getSettings().getUserAgentString()
-                .replaceFirst("\\(Linux; Android[^)]*\\)", "(X11; Linux x86_64)").replace("Version/4.0 ", "").replace(" Mobile", ""));
-            book.setWebChromeClient(new WebChromeClient() {
-                @Override public void onPermissionRequest(PermissionRequest r) {
-                    // Copy-protected playback, for these two sites' own pages only.
-                    String host = r.getOrigin().getHost();
-                    boolean ours = host != null && (host.endsWith(".audible.com") || host.endsWith(".spotify.com"));
-                    if (ours && Arrays.asList(r.getResources()).contains(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID))
-                        r.grant(new String[] { PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID });
-                    else r.deny();
-                }
-            });
-            book.setWebViewClient(new WebViewClient() {
-                @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
-                    return !"https".equals(r.getUrl().getScheme());
-                }
-            });
-            bookPage.addView(book, fill());
-            LinearLayout keys = new LinearLayout(this);
-            keys.addView(button("Done", x -> hideBook()));
-            keys.addView(button("Stop", x -> closeBook()), gap(dp(10)));
-            FrameLayout.LayoutParams kl = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.LEFT);
-            kl.setMargins(dp(20), 0, 0, dp(20));
-            bookPage.addView(keys, kl);
-            root.addView(bookPage, fill());
-            book.loadUrl(url);
+    private final Runnable fade = () -> { if (playing != null && !side.isOpen()) controls(false); };
+    private boolean faded, swallow;
+
+    private void controls(boolean on) {
+        ui.removeCallbacks(fade);
+        faded = !on;
+        for (View v : new View[] { bar, side.pill() }) if (v != null) v.animate().alpha(on ? 1f : 0f).setDuration(on ? 150 : 600);
+        if (on && playing != null) ui.postDelayed(fade, 6000);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (playing != null) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                // The touch that brings the buttons back must not also press one that could not be seen.
+                swallow = faded;
+                controls(true);
+            }
+            if (swallow) return true;
         }
-        if (player != null) player.setVisibility(View.GONE);
-        bookPage.setTranslationX(0);
-        bookPage.bringToFront();
-        away(true);
-    }
-
-    /** Slid aside rather than hidden, because a hidden web page may stop playing. */
-    private void hideBook() {
-        bookPage.setTranslationX(root.getWidth());
-        if (videoPage == null) away(false);
-        if (player == null) {
-            player = new LinearLayout(this);
-            player.addView(button(spotify() ? "Back" : "\u221230", x -> bookJs(spotify() ? press("skip-back") : "m.currentTime-=30")));
-            playerButton = button("Play", x -> bookJs(spotify() ? press("playpause") : "m.paused?m.play():m.pause()"));
-            player.addView(playerButton, gap(dp(8)));
-            player.addView(button(spotify() ? "Next" : "+30", x -> bookJs(spotify() ? press("skip-forward") : "m.currentTime+=30")), gap(dp(8)));
-            player.addView(button(spotify() ? "Spotify" : "Audible", x -> openBook(bookUrl)), gap(dp(8)));
-            FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.RIGHT);
-            pl.setMargins(0, dp(20), dp(24), 0);
-            root.addView(player, pl);
-        }
-        player.setVisibility(View.VISIBLE);
-        player.bringToFront();
-        ui.removeCallbacks(bookWatch);
-        bookWatch.run();
-    }
-
-    private boolean spotify() { return bookUrl != null && bookUrl.startsWith(SPOTIFY); }
-
-    /** Spotify keeps its audio to itself, so its own on-page buttons are pressed instead. */
-    private static String press(String name) {
-        return "var b=document.querySelector('[data-testid=\"control-button-" + name + "\"]');if(b)b.click()";
-    }
-
-    private void bookJs(String code) {
-        if (book != null) book.evaluateJavascript("(function(){var m=document.querySelector('audio,video');if(m||" + spotify() + "){" + code + "}})()", null);
-    }
-
-    private final Runnable bookWatch = new Runnable() {
-        @Override public void run() {
-            if (book == null || player == null || player.getVisibility() != View.VISIBLE) return;
-            book.evaluateJavascript(spotify()
-                ? "(function(){var b=document.querySelector('[data-testid=\"control-button-playpause\"]');return !b?0:/pause/i.test(b.getAttribute('aria-label')||'')?2:1})()"
-                : "(function(){var m=document.querySelector('audio,video');return !m?0:m.paused?1:2})()",
-                s -> { if (playerButton != null) playerButton.setText("2".equals(s) ? "Pause" : "1".equals(s) ? "Play" : "Nothing playing"); });
-            ui.postDelayed(this, 1000);
-        }
-    };
-
-    private void closeBook() {
-        if (bookPage == null) return;
-        root.removeView(bookPage);
-        if (player != null) root.removeView(player);
-        book.destroy();
-        book = null;
-        bookPage = null;
-        player = null;
-        playerButton = null;
-        bookUrl = null;
-        if (videoPage == null) away(false);
+        return super.dispatchTouchEvent(e);
     }
 
     private void openPage(String closeLabel) {
@@ -326,7 +247,7 @@ public class MainActivity extends Activity {
         page.addView(bar, bl);
         videoPage = page;
         root.addView(page, fill());
-        if (player != null) player.bringToFront();
+        side.refresh();
         away(true);
     }
 
@@ -369,6 +290,7 @@ public class MainActivity extends Activity {
             + "</script>";
         web.loadDataWithBaseURL(origin + "/", html, "text/html", "utf-8", null);
         ui.postDelayed(savePosition, 10000);
+        controls(true);
     }
 
     private final Runnable savePosition = new Runnable() {
@@ -401,11 +323,14 @@ public class MainActivity extends Activity {
         web = null;
         videoPage = null;
         playing = null;
-        away(false);
+        faded = false;
+        ui.removeCallbacks(fade);
+        side.refresh();
+        away(side.isOpen());
     }
 
     @Override public void onBackPressed() {
-        if (bookPage != null && bookPage.getTranslationX() == 0) { if (book.canGoBack()) book.goBack(); else hideBook(); }
+        if (side.isOpen()) side.back();
         else if (videoPage != null && playing == null && web.canGoBack()) web.goBack();
         else if (videoPage != null) closeVideo(); // on the home page, back does nothing
     }
@@ -417,7 +342,7 @@ public class MainActivity extends Activity {
         ReturnButtonService.setDashboardVisible(true);
         ReturnButtonService.start(this);
         heart.start();
-        if (videoPage == null) away(false);
+        if (videoPage == null && !side.isOpen()) away(false);
         if (web != null) web.onResume();
     }
 
@@ -431,7 +356,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         closeVideo();
-        closeBook();
+        side.close();
         heart.stop();
         headphones.close();
         dash.destroy();
