@@ -13,8 +13,9 @@ It runs beside Peloton's own software. It never controls the belt or the resista
 | ![Wallpaper and glass](docs/screenshots/settings-wallpaper.jpg) | ![Clock and screensaver](docs/screenshots/settings-standby.jpg) |
 | ![Heart rate](docs/screenshots/settings-heart.jpg) | ![Widgets](docs/screenshots/settings-widgets.jpg) |
 | ![The Landscape face](docs/screenshots/face-landscape.jpg) | ![The Analog face](docs/screenshots/face-analog.jpg) |
+| ![Full canvas showing Van Gogh’s portrait of Madame Ginoux](docs/screenshots/art-portrait.jpg) | ![Full canvas showing Monet’s The Beach at Sainte-Adresse](docs/screenshots/art-landscape.jpg) |
 
-These pictures are of the built-in demo, with made-up readings.
+The last row shows **Art → Full canvas**. The whole painting stays in view, with its colors filling the edges. All screenshots use the built-in demo and sample readings.
 
 ## Which Pelotons work
 
