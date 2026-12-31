@@ -171,7 +171,7 @@ docker compose up -d --build
 
 Open `http://localhost:8794` on that computer. To connect the Peloton:
 
-1. In the companion, tap the tablet button at the top right, then **Connect a tablet**. You get a 6-digit code.
+1. In the companion, open Settings (top right), then **Tablets > Connect a tablet**. You get a 6-digit code.
 2. On the Peloton, open **Settings > Companion**.
 3. Type the computer's home network address with `:8795` after it, then the code.
 

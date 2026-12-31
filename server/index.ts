@@ -1,7 +1,7 @@
 // The companion: keeps a copy of everyone's workouts and shows them on a phone or computer.
 // Two doors. PORT is the page itself, with no sign-in, so keep it on a private network.
 // TABLET_PORT is for tablets only, and answers nothing without a pairing code or a key.
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { parse } from "../shared/sync";
 import { open } from "./db";
@@ -19,6 +19,10 @@ let backupTrouble = false;
 function backup() {
   try { const made = db.backup(BACKUPS); backupTrouble = false; if (made) console.log("backed up to", made); }
   catch (e) { backupTrouble = true; console.error("backup failed:", e instanceof Error ? e.message : e); }
+}
+function backups() {
+  const days = existsSync(BACKUPS) ? readdirSync(BACKUPS).flatMap((f) => /^companion-(.{10})\.db$/.exec(f)?.[1] ?? []).sort() : [];
+  return { last: days.at(-1) ?? null, count: days.length, trouble: backupTrouble };
 }
 backup();
 setInterval(backup, 60 * 60_000);
@@ -39,7 +43,7 @@ async function body(req: Request): Promise<Record<string, unknown>> {
 async function page(req: Request): Promise<Response> {
   const { pathname } = new URL(req.url);
   if (pathname === "/healthz") return json({ ok: true });
-  if (pathname === "/api/all") return json({ ...db.all(), tablets: db.tablets(), address: process.env.TABLET_ADDRESS || null, backupTrouble });
+  if (pathname === "/api/all") return json({ ...db.all(), tablets: db.tablets(), address: process.env.TABLET_ADDRESS || null, backups: backups() });
   if (pathname === "/api/export.csv") {
     // A name that begins like a formula must not run as one in a spreadsheet.
     const cell = (v: unknown) => `"${String(v ?? "").replace(/^([=+\-@\t])/, "'$1").replaceAll('"', '""')}"`;

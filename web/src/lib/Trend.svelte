@@ -1,11 +1,13 @@
 <script lang="ts">
   // Minutes or miles as stacked columns, heart rate as dots. Drag or tap to read a column.
   import type { Bucket, Measure, Span } from "./activity";
-  let { data, span, measure, goal }: { data: Bucket[]; span: Span; measure: Measure; goal?: number } = $props();
+  let { data, span, measure, goal, fill = false }: { data: Bucket[]; span: Span; measure: Measure; goal?: number; /** As tall as what it sits in, rather than a fixed height. */ fill?: boolean } = $props();
 
   // Drawn at its real width, so the words are the same size on a phone and on the tablet.
   let W = $state(1000);
-  const H = 250, LEFT = 48, BOTTOM = 26, TOP = 14;
+  let tall = $state(250);
+  let H = $derived(fill ? Math.max(110, tall) : 250);
+  const LEFT = 48, BOTTOM = 26, TOP = 14;
   const UNITS = { minutes: "min", miles: "mi", bpm: "BPM" };
   let picked = $state<number | null>(null);
   let dots = $derived(measure === "bpm");
@@ -33,7 +35,7 @@
   let hit = $derived(picked === null ? undefined : data[picked]);
 </script>
 
-<div class="chart" bind:clientWidth={W}>
+<div class="chart" class:fill bind:clientWidth={W} bind:clientHeight={tall}>
   <svg viewBox="0 0 {W} {H}" role="img" aria-label="{UNITS[measure]} over time" onpointerdown={read} onpointermove={read} onpointerleave={() => (picked = null)}>
     {#each ticks as t (t)}
       <line x1={LEFT} x2={W} y1={y(t)} y2={y(t)} class="grid" /><text x={LEFT - 10} y={y(t) + 5} text-anchor="end">{t}</text>
@@ -64,6 +66,9 @@
 <style>
   .chart { position: relative; }
   svg { display: block; width: 100%; height: 250px; touch-action: pan-y; }
+  /* Lifted out of the flow, so the drawing never decides the height it is measured from. */
+  .fill { height: 100%; }
+  .fill svg { position: absolute; inset: 0; height: 100%; }
   text { font-size: 14px; fill: var(--label-2); font-variant-numeric: tabular-nums; }
   .grid { stroke: rgba(255, 255, 255, 0.09); }
   .goal { stroke: var(--label-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
