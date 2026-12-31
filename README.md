@@ -177,6 +177,8 @@ Open `http://localhost:8794` on that computer. To connect the Peloton:
 
 **On your phone:** the page has no sign-in, so keep it on a private network. With [Tailscale](https://tailscale.com), run `docker compose --profile tailscale up -d --build`, then `docker compose logs tailscale` and open the link it shows. The page is then at `https://peloton.<your tailnet>.ts.net` (turn on HTTPS certificates in Tailscale's DNS settings, or use `http://`). The Peloton itself always uses the home network address, not this one. In Safari, Share > Add to Home Screen makes it look like an app.
 
+**Settings travel both ways.** Wallpaper, glass, screensaver, widgets, dock, weather town, goals and people can be changed on the tablet or in the companion, and the other follows within seconds. Each setting is kept apart and the newest change wins. Bluetooth, heart rate bands and Wi-Fi belong to the tablet and are set there.
+
 **Bring in your Peloton history:** on a computer, sign in at members.onepeloton.com, open your workouts and choose Download Workouts. In the companion, open **Settings > Data & Backups** and choose that file. You see what is in it before anything is saved. Dates, distances, heart rate, output, calories, class names and instructors come along, and adding a newer file later only adds what is new. No Peloton password is asked for. Do this before you cancel a membership, and keep the file.
 
 **Your data** is one SQLite file, `data/companion.db`. Once a day the companion makes a checked copy in `data-backups` and keeps the newest 30. Set `COMPANION_BACKUPS` in `.env` to a folder on another disk. To go back to a copy:

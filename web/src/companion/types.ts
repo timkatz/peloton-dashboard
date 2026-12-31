@@ -5,5 +5,4 @@ export type All = Shared & {
   address: string | null;
   backups: { last: string | null; count: number; trouble: boolean };
 };
-export interface Look { tint: string; pattern: string }
-export type Section = "people" | "tablets" | "look" | "data";
+export type Section = "people" | "look" | "standby" | "widgets" | "dock" | "weather" | "tablets" | "data";

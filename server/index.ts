@@ -44,6 +44,7 @@ async function body(req: Request): Promise<Record<string, unknown>> {
 async function page(req: Request): Promise<Response> {
   const { pathname } = new URL(req.url);
   if (pathname === "/healthz") return json({ ok: true });
+  if (pathname === "/api/rev") return json({ rev: db.rev() });
   if (pathname === "/api/all") return json({ ...db.all(), tablets: db.tablets(), address: process.env.TABLET_ADDRESS || null, backups: backups() });
   if (pathname === "/api/export.csv") {
     // A name that begins like a formula must not run as one in a spreadsheet.
@@ -94,13 +95,14 @@ async function tablet(req: Request): Promise<Response> {
     db.addTablet(typeof name === "string" ? name.slice(0, 40) : "Tablet", hash(key));
     return json({ key });
   }
-  if (pathname === "/sync") {
+  if (pathname === "/sync" || pathname === "/rev") {
     const key = req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
     const from = key && db.tabletFor(hash(key));
     if (!from) return json({ error: "not paired" }, 401);
+    if (Date.now() - from.seen > 60_000 || pathname === "/sync") db.saw(from.id);
+    if (pathname === "/rev") return json({ rev: db.rev() });
     db.add(parse(await body(req)));
-    db.saw(from.id);
-    return json(db.all());
+    return json({ ...db.all(), rev: db.rev() });
   }
   return json({ error: "not found" }, 404);
 }

@@ -6,11 +6,11 @@
   import Avatar from "../lib/Avatar.svelte";
   import Icon from "../lib/Icon.svelte";
   import Sheet from "../lib/Sheet.svelte";
-  import { PATTERNS, TINTS, tintById, tintStyle } from "../lib/wallpapers";
-  import type { All, Look, Section } from "./types";
+  import Personal from "../Personal.svelte";
+  import type { All, Section } from "./types";
 
-  let { all, look = $bindable(), section = $bindable(), start, person, change, post, reload, onclose, onperson }: {
-    all: All; look: Look; section: Section;
+  let { all, section = $bindable(), start, person, change, post, reload, onclose, onperson }: {
+    all: All; section: Section;
     /** Who to open first: a person's id, or "" for a new one. */
     start?: string;
     /** Whose page is open. */
@@ -22,10 +22,19 @@
 
   const SECTIONS = [
     { id: "people", name: "People & Goals", icon: "flame", color: "#ff7a1a" },
+    { id: "look", name: "Wallpaper & Glass", icon: "sparkle", color: "#5e5ce6" },
+    { id: "standby", name: "Clock & Screensaver", icon: "clock", color: "#1c1c1e" },
+    { id: "widgets", name: "Widgets", icon: "grid", color: "#0a84ff" },
+    { id: "dock", name: "Dock & Apps", icon: "dock", color: "#30a46c" },
+    { id: "weather", name: "Weather", icon: "sun", color: "#40a8e0" },
     { id: "tablets", name: "Tablets", icon: "tablet", color: "#30b0c7" },
-    { id: "look", name: "Wallpaper", icon: "sparkle", color: "#7a5cf0" },
     { id: "data", name: "Data & Backups", icon: "sync", color: "#34a853" },
   ] as const;
+  let apps = $derived((all.settings.find((s) => s.person === "*" && s.key === "apps")?.value ?? []) as { id: string; name: string }[]);
+  let pane: HTMLElement;
+  // Each section opens at its top.
+  $effect(() => { void section; pane.scrollTop = 0; });
+  let using = $derived(all.people.find((p) => p.id === person));
 
   const blank = (): SyncPerson => ({ id: `p${Date.now()}`, name: "", goal: 150, streak: "days", at: 0 });
   // svelte-ignore state_referenced_locally
@@ -85,7 +94,7 @@
 <Sheet title="Settings" wide {onclose}>
   <div class="split">
     <aside>{#each SECTIONS as s (s.id)}<button class:chosen={section === s.id} onclick={() => { section = s.id; asked = ""; trouble = ""; }}><span class="badge" style="background-color: {s.color}"><Icon name={s.icon} size="1.15rem" /></span>{s.name}</button>{/each}</aside>
-    <div class="pane">
+    <div class="pane set" bind:this={pane}>
       {#if section === "people"}
         {#if editing}
           <div class="section">
@@ -109,10 +118,11 @@
           {#each all.tablets as t (t.id)}<div class="item"><span class="two">{t.name}<small><i class:live={Date.now() - t.seen < 15 * 60_000}></i>Connected. Last synced {day(t.seen)}</small></span><button class="small" class:danger={asked === t.id} onclick={() => forget(t.id)}>{asked === t.id ? "Tap again" : "Disconnect"}</button></div>{/each}
           <button class="item blue" onclick={getCode}>{code ? "Get another code" : all.tablets.length ? "Connect another tablet" : "Connect a tablet"}</button>
         </div>
-      {:else if section === "look"}
-        <div class="group"><span class="label">Color</span><div class="swatches">{#each TINTS as t (t.id)}<button class="swatch" style={tintStyle(t)} aria-label={t.name} aria-pressed={t.id === look.tint} onclick={() => (look.tint = t.id)}></button>{/each}</div></div>
-        <div class="group"><span class="label">Pattern</span><div class="grid" style={tintStyle(tintById(look.tint))}>{#each PATTERNS as p (p.id)}<button class="choice" aria-pressed={p.id === look.pattern} onclick={() => (look.pattern = p.id)}><span class="thumb wp-{p.id}"></span>{p.name}</button>{/each}</div></div>
-        <p>This is for this browser only. The tablet keeps its own wallpaper.</p>
+      {:else if section !== "data"}
+        {#if using}
+          {#if all.people.length > 1}<div class="faces">{#each all.people as p (p.id)}<button aria-label={p.name} aria-pressed={p.id === person} onclick={() => onperson(p.id)}><Avatar person={p} size="2.6rem" /></button>{/each}<span class="value for">For {using.name}, on every tablet</span></div>{/if}
+          <Personal page={section} {apps} remote />
+        {:else}<p>Add a person first.</p>{/if}
       {:else}
         <div class="section">
           <div class="item"><span>Workouts saved</span><span class="value">{all.workouts.length.toLocaleString()}</span></div>
@@ -145,30 +155,21 @@
   aside .chosen { background: var(--accent); }
   .badge { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 0.55rem; background-image: linear-gradient(rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0)); }
   .pane { min-width: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 1.1rem; padding: 0.2rem; }
-  .pane > * { flex-shrink: 0; }
-  .section { overflow: hidden; border-radius: 1rem; background: rgba(120, 120, 128, 0.14); }
-  .item { box-sizing: border-box; width: 100%; min-height: 3.3rem; padding: 0.4rem 0.95rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; background: none; text-align: left; font-size: 1rem; font-weight: 500; color: #fff; text-decoration: none; }
-  .item + .item { box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.12); }
-  .item input { box-sizing: border-box; width: 55%; height: 2.5rem; padding: 0 0.8rem; border: 0; border-radius: var(--r-control); background: var(--fill); color: #fff; color-scheme: dark; font: inherit; }
-  .item .segments { flex: 0 1 60%; }
+  label.item input { box-sizing: border-box; width: 55%; height: 2.5rem; padding: 0 0.8rem; border: 0; border-radius: var(--r-control); background: var(--fill); color: #fff; color-scheme: dark; font: inherit; }
+  .item { color: #fff; text-decoration: none; }
   .item.blue { color: #5eb0ff; }
   .name { display: flex; align-items: center; gap: 0.8rem; }
   .two { display: flex; flex-direction: column; }
-  small, .value { font-size: 0.875rem; font-weight: 400; color: var(--label-2); }
-  small { display: flex; align-items: center; gap: 0.45rem; }
+  small { font-size: 0.875rem; font-weight: 400; color: var(--label-2); display: flex; align-items: center; gap: 0.45rem; }
   i { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--label-3); }
   i.live { background: var(--green); }
   .bad, .small.danger { color: #ff6961; }
   .small { min-height: 2.75rem; padding: 0; background: none; font-size: 0.9375rem; color: var(--label-2); }
   .faces { display: flex; flex-wrap: wrap; gap: 0.7rem; padding: 0.3rem; }
+  .for { align-self: center; }
   .faces button { padding: 0; background: none; border-radius: 50%; }
   .faces [aria-pressed="true"] :global(.avatar) { outline: 2.5px solid #fff; outline-offset: 2.5px; }
   .row .save { background: var(--accent); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: 0.8rem 0.7rem; padding: 0.3rem; }
-  .choice { padding: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 0.35rem; font-size: 0.8125rem; color: var(--label-2); }
-  .thumb { width: 100%; aspect-ratio: 1.6; border-radius: 0.7rem; }
-  .choice[aria-pressed="true"] { color: #fff; font-weight: 600; }
-  .choice[aria-pressed="true"] .thumb { box-shadow: 0 0 0 2.5px rgb(30, 30, 37), 0 0 0 4.5px #fff; }
   .code { text-align: center; font-family: var(--font-rounded); font-size: 3.6rem; line-height: 1.1; font-weight: 700; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
   p { margin: 0; padding: 0 0.3rem; font-size: 0.9375rem; line-height: 1.45; color: var(--label-2); }
   p a { color: #5eb0ff; }
@@ -177,8 +178,9 @@
   .add { min-height: 2.5rem; padding: 0 1rem; border-radius: 999px; background: var(--accent); font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
   p b { color: #fff; }
   @media (max-width: 759px) {
-    .split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 1rem; }
-    aside { display: grid; grid-template-columns: 1fr 1fr; }
-    aside button { padding: 0 0.5rem; gap: 0.5rem; font-size: 0.875rem; }
+    .split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 1rem; }
+    aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    aside button { padding: 0 0.5rem; gap: 0.5rem; font-size: 0.8125rem; line-height: 1.15; min-height: 2.6rem; white-space: normal; }
+    aside .badge { width: 1.7rem; height: 1.7rem; flex: none; }
   }
 </style>

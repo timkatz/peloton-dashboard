@@ -18,7 +18,7 @@ export const WIDGETS = [
 ] as const;
 export type WidgetId = (typeof WIDGETS)[number]["id"];
 
-const initial = {
+export const initial = {
   tint: "forest",
   pattern: "folds",
   glass: "standard",
@@ -53,6 +53,13 @@ export function save() {
   changed();
 }
 clockStyle.hour24 = prefs.clock24;
+/** Takes in settings that were changed somewhere else. */
+export function adopt(part: Partial<typeof initial>) {
+  const moved = "place" in part && JSON.stringify(part.place) !== JSON.stringify(prefs.place);
+  Object.assign(prefs, part);
+  save();
+  if (moved) void refreshWeather();
+}
 
 export const look = () => ({ tint: tintById(prefs.tint), pattern: patternById(prefs.pattern) });
 

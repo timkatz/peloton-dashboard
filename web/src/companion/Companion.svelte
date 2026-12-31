@@ -7,8 +7,11 @@
   import Sheet from "../lib/Sheet.svelte";
   import Trend from "../lib/Trend.svelte";
   import { patternById, tintById, tintStyle } from "../lib/wallpapers";
+  import { untrack } from "svelte";
+  import { prefs } from "../lib/store.svelte";
+  import { begin, show as showPerson } from "./personal.svelte";
   import Setup from "./Setup.svelte";
-  import type { All, Look, Section } from "./types";
+  import type { All, Section } from "./types";
 
   let all = $state<All | null>(null);
   let trouble = $state(false);
@@ -20,8 +23,6 @@
   let section = $state<Section>("people");
   let start = $state<string | undefined>();
   function settings(at: Section, person?: string) { section = at; start = person; sheet = "settings"; }
-  let look = $state<Look>({ tint: "forest", pattern: "folds", ...JSON.parse(localStorage.getItem("look") ?? "{}") });
-  $effect(() => localStorage.setItem("look", JSON.stringify(look)));
   let asked = $state("");
   let count = $state(20);
 
@@ -35,13 +36,20 @@
     return true;
   }
   void load();
-  setInterval(() => { if (!document.hidden) void load(); }, 20_000);
+  begin((settings) => change({ settings }));
+  // Asks only "anything new?", and fetches everything when there is.
+  let rev = "";
+  setInterval(async () => {
+    if (document.hidden) return;
+    try { const now = (await (await fetch("/api/rev")).json()).rev; if (now !== rev) { rev = now; await load(); } else if (trouble) await load(); } catch { trouble = true; }
+  }, 4000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void load(); });
 
   let now = $state(new Date());
   setInterval(() => (now = new Date()), 60_000);
   let today = $derived(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12));
   let person = $derived(all?.people.find((p) => p.id === who) ?? all?.people[0]);
+  $effect(() => { if (all && person) { const a = $state.snapshot(all) as All, p = $state.snapshot(person); untrack(() => showPerson(a, p)); } });
   let everything = $derived((all?.workouts ?? []).filter((w) => w.person === person?.id));
   let list = $derived(show === "all" ? everything : everything.filter((w) => kindOf(w) === show));
   let others = $derived(everything.some((w) => kindOf(w) === "other"));
@@ -69,8 +77,8 @@
   }
 </script>
 
-<div class="page wp-{patternById(look.pattern)}" style={tintStyle(tintById(look.tint))}></div>
-<main class="glass-standard" class:full={!!person}>
+<div class="page wp-{patternById(prefs.pattern)}" style={tintStyle(tintById(prefs.tint))}></div>
+<main class="glass-{prefs.glass}" class:full={!!person}>
   {#if trouble}<p class="note">Can't reach the companion right now.</p>{/if}
   {#if all?.backups.trouble}<p class="note">The daily backup is failing. The server's log says why.</p>{/if}
   {#if all}
@@ -131,7 +139,7 @@
         <button class="save" onclick={saveWorkout}>Save</button>
       </Sheet>
     {:else if all}
-      <Setup {all} bind:look bind:section {start} {change} {post} reload={load} onclose={() => (sheet = "")} person={person?.id} onperson={choose} />
+      <Setup {all} bind:section {start} {change} {post} reload={load} onclose={() => (sheet = "")} person={person?.id} onperson={choose} />
     {/if}
   </div>
 {/if}

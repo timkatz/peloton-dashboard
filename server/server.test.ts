@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { empty, merge, type Shared } from "../shared/sync";
+import { empty, merge, parse, type Shared } from "../shared/sync";
 import { open } from "./db";
 
 const dir = mkdtempSync(`${process.env.TMPDIR ?? "/tmp"}/companion-`);
@@ -60,8 +60,8 @@ test("bad input is refused and changes nothing", async () => {
 
 test("the database follows the same rules as merge(), in any order", () => {
   const parts: Shared[] = [one, { ...empty(), people: [{ ...ada, name: "Newer", at: 9 }, { ...ada, id: "b", name: "Bo" }], workouts: [{ ...walk, person: "b", at: 7, miles: 1.5, bpm: 100 }, { ...walk, at: 2000 }] },
-    { ...empty(), removed: ["me:1000"] }, { ...empty(), removedPeople: ["b"] }];
-  const tidy = (s: Shared) => ({ people: [...s.people].sort((x, y) => x.id.localeCompare(y.id)), workouts: s.workouts, removed: s.removed.toSorted(), removedPeople: s.removedPeople.toSorted() });
+    { ...empty(), removed: ["me:1000"], settings: [{ person: "me", key: "tint", value: "rose", at: 3 }, { person: "b", key: "tint", value: "sky", at: 3 }] }, { ...empty(), removedPeople: ["b"], settings: [{ person: "me", key: "tint", value: "plum", at: 8 }, { person: "me", key: "dock", value: ["a"], at: 1 }] }];
+  const tidy = (s: Shared) => ({ people: [...s.people].sort((x, y) => x.id.localeCompare(y.id)), workouts: s.workouts, removed: s.removed.toSorted(), removedPeople: s.removedPeople.toSorted(), settings: s.settings.toSorted((x, y) => (x.person + x.key).localeCompare(y.person + y.key)) });
   for (const order of [[0, 1, 2, 3], [3, 2, 1, 0], [1, 3, 0, 2], [2, 0, 3, 1, 0]]) {
     const db = open(":memory:");
     let want = empty();
@@ -88,9 +88,24 @@ test("a daily copy can be restored, and only the newest are kept", () => {
 test("a database from the first version is brought up to date with everything in it", () => {
   const path = `${mkdtempSync(`${dir}/v-`)}/old.db`;
   const old = open(path); old.add(one); old.close();
-  const raw = new Database(path); raw.exec("ALTER TABLE workouts DROP COLUMN more; PRAGMA user_version = 1;"); raw.close();
+  const raw = new Database(path); raw.exec("ALTER TABLE workouts DROP COLUMN more; DROP TABLE settings; PRAGMA user_version = 1;"); raw.close();
   const now = open(path);
   now.add({ ...empty(), workouts: [{ ...walk, at: 5, more: { title: "A class", calories: 90 } }] });
   expect(now.all().workouts).toEqual([{ ...walk, at: 5, more: { title: "A class", calories: 90 } }, walk]);
   now.close();
+});
+
+test("each setting is kept apart, checked, and a clock that is ahead does not win for ever", () => {
+  const db = open(":memory:"), set = (key: string, value: unknown, at: number) => ({ person: "me", key, value, at });
+  const before = db.rev();
+  db.add(parse({ ...empty(), settings: [set("tint", "rose", 5), set("glass", "purple", 5), set("widgets", "all", 5), set("faces", { flip: { options: 3 } }, 5), set("nonsense", 1, 5), set("dock", ["a", "b"], Date.now() + 1e9)] }));
+  expect(db.all().settings.map((s) => [s.key, s.value])).toEqual([["tint", "rose"], ["dock", ["a", "b"]]]);
+  expect(db.all().settings[1]!.at).toBeLessThanOrEqual(Date.now());
+  const after = db.rev();
+  expect(after).not.toBe(before);
+  db.add({ ...empty(), settings: [{ person: "me", key: "tint", value: "sky", at: 4 }] });
+  expect(db.rev()).toBe(after);
+  const { settings: _, ...old } = empty();
+  expect(parse(old).settings).toEqual([]);
+  db.close();
 });

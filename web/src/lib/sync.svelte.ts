@@ -1,9 +1,9 @@
 // Keeps this tablet and the companion server the same. Works without one, and catches up later.
-import { empty, workoutKey, type Shared, type SyncPerson } from "../../../shared/sync";
+import { empty, fits, SETTINGS, workoutKey, type Shared, type SyncPerson, type SyncSetting } from "../../../shared/sync";
 import type { Workout } from "./activity";
-import { native } from "./native";
+import { installed, native } from "./native";
 import { demo, keepPeople, keyFor, people } from "./people.svelte";
-import { history, prefs, save, session, stored } from "./store.svelte";
+import { adopt, history, initial, prefs, save, stored } from "./store.svelte";
 
 const link = stored<{ url: string; key: string } | null>("companion", null);
 export const companion = $state({ url: link?.url ?? "", key: demo ? "" : (link?.key ?? ""), last: 0, trouble: "" });
@@ -27,6 +27,27 @@ function person(p: { id: string; name: string; avatar?: string }): Omit<SyncPers
 }
 const workoutsOf = (id: string) => (id === people.current ? $state.snapshot(history.list) : stored<Workout[]>(keyFor("history", id), []));
 
+/** One person's settings as they are here now. */
+const chosen = (id: string): Record<string, unknown> => (id === people.current ? $state.snapshot(prefs) : { ...initial, ...stored<object>(keyFor("dash", id), {}) });
+const noted = (s: { person: string; key: string }) => `${s.person}:${s.key}`;
+function settings(): SyncSetting[] {
+  const seen = stored<Seen>("seen-settings", {}), out: SyncSetting[] = [];
+  const add = (person: string, key: SyncSetting["key"], value: unknown, untouched: boolean) => {
+    if (!fits(key, value)) return;
+    const id = noted({ person, key }), sig = JSON.stringify(value), had = seen[id];
+    // A setting nobody has touched never wins over one somebody chose elsewhere.
+    if (!had || had.sig !== sig) seen[id] = { sig, at: !had && untouched ? 0 : Date.now() };
+    out.push({ person, key, value, at: seen[id]!.at });
+  };
+  for (const p of people.list) {
+    const now = chosen(p.id);
+    for (const key of SETTINGS) add(p.id, key, now[key], JSON.stringify(now[key]) === JSON.stringify(initial[key]));
+  }
+  add("*", "apps", installed().map(({ id, name }) => ({ id, name })), false);
+  put("seen-settings", seen);
+  return out;
+}
+
 function mine(): Shared {
   const seen = stored<Seen>("seen", {});
   const out = empty();
@@ -38,6 +59,7 @@ function mine(): Shared {
     out.workouts.push(...workoutsOf(p.id).map((w) => ({ ...w, person: p.id })));
   }
   put("seen", seen);
+  out.settings = settings();
   out.removed = stored<string[]>("removed", []);
   out.removedPeople = stored<string[]>("removedPeople", []);
   return out;
@@ -69,6 +91,21 @@ function take(sent: Shared, got: Shared) {
   people.list = people.list.filter((p) => p.id === people.current || !got.removedPeople.includes(p.id));
   put("seen", seen);
   keepPeople();
+  const marks = stored<Seen>("seen-settings", {}), sentSettings = new Map(sent.settings.map((s) => [noted(s), s]));
+  for (const p of people.list) {
+    const now = chosen(p.id), part: Record<string, unknown> = {};
+    for (const s of got.settings ?? []) {
+      const before = sentSettings.get(noted(s));
+      if (s.person !== p.id || s.key === "apps" || !fits(s.key, s.value) || (before && s.at <= before.at)) continue;
+      if (before && JSON.stringify(now[s.key]) !== JSON.stringify(before.value)) continue; // changed here while asking; send it next time
+      part[s.key] = s.value;
+      marks[noted(s)] = { sig: JSON.stringify(s.value), at: s.at };
+    }
+    if (!Object.keys(part).length) continue;
+    if (p.id === people.current) adopt(part);
+    else put(keyFor("dash", p.id), { ...stored(keyFor("dash", p.id), {}), ...part });
+  }
+  put("seen-settings", marks);
   const goneNow = new Set(stored<string[]>("removed", []));
   for (const p of people.list) {
     const fresh = workoutsOf(p.id).filter((w) => !sentWorkouts.has(workoutKey({ person: p.id, at: w.at })));
@@ -80,13 +117,14 @@ function take(sent: Shared, got: Shared) {
 }
 
 let busy = false;
+let rev = "";
 export async function sync() {
   if (!companion.key || busy || demo) return;
   busy = true;
   try {
     const sent = mine();
     const { status, text } = await post(`${companion.url}/sync`, companion.key, sent);
-    if (status === 200) { take(sent, JSON.parse(text)); companion.last = Date.now(); companion.trouble = ""; }
+    if (status === 200) { const got = JSON.parse(text); take(sent, got); rev = got.rev ?? ""; companion.last = Date.now(); companion.trouble = ""; }
     else companion.trouble = status === 401 ? "Disconnected by the companion. Connect again." : "Can't reach it. Nothing is lost; this tablet will keep trying.";
   } catch { companion.trouble = "The answer made no sense. Is the address right?"; }
   // Taking the answer in also counts as a change, so that one is ignored.
@@ -109,5 +147,11 @@ export function disconnect() { companion.key = ""; companion.last = 0; companion
 
 let soon: ReturnType<typeof setTimeout> | undefined;
 window.addEventListener("dash-changed", () => { if (busy) return; clearTimeout(soon); soon = setTimeout(sync, 2000); });
-setInterval(() => { if (!session.active) void sync(); }, 5 * 60_000);
+setInterval(sync, 5 * 60_000);
+// Asks only "anything new?", so a change made on the phone shows here within seconds.
+setInterval(async () => {
+  if (!companion.key || busy || demo) return;
+  const { status, text } = await post(`${companion.url}/rev`, companion.key, {});
+  if (status === 200 && JSON.parse(text).rev !== rev) void sync();
+}, 10_000);
 void sync();
