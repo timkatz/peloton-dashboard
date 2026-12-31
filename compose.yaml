@@ -47,7 +47,9 @@ services:
     volumes:
       - ${COMPANION_TS_STATE:-./data-tailscale}:/var/lib/tailscale
     healthcheck:
-      test: ["CMD", "sh", "-c", "tailscale status --json --peers=false 2>/dev/null | grep -qE '\"Online\"\\s*:\\s*true'"]
+      # Waiting to be approved counts as fine. A tool that restarts sick containers would
+      # otherwise throw the approval link away every few minutes.
+      test: ["CMD", "sh", "-c", "tailscale status --json --peers=false 2>/dev/null | grep -qE '\"Online\"\\s*:\\s*true|\"BackendState\"\\s*:\\s*\"NeedsLogin\"'"]
       interval: 30s
       timeout: 10s
       retries: 5

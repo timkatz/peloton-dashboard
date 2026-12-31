@@ -33,7 +33,7 @@ public class ReturnButtonService extends Service {
     private LinearLayout box, controls;
     private TextView button, name, back, next;
     private ImageView toggle;
-    private final Runnable dim = () -> { if (box != null) box.animate().alpha(0.5f).setDuration(600); };
+    private final Runnable dim = () -> { if (box != null) box.animate().alpha(0.7f).setDuration(600); };
 
     /** What Audible or Spotify is doing, or null when neither is open. */
     static void setAudio(SidePlayer from, String what, boolean on) {
@@ -87,7 +87,7 @@ public class ReturnButtonService extends Service {
         next.setText(player.nextLabel());
     }
 
-    /** Clear while in use, then half see-through so it does not get in the way of a film. */
+    /** Clear while in use, then a little see-through so it does not get in the way of a film. */
     private void wake() {
         box.removeCallbacks(dim);
         box.animate().cancel();
@@ -113,7 +113,13 @@ public class ReturnButtonService extends Service {
         float d = getResources().getDisplayMetrics().density;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         button = new TextView(this);
-        button.setText("Dashboard");
+        button.setText("‹  Dashboard");
+        button.setTypeface(null, android.graphics.Typeface.BOLD);
+        // Blue, so it is easy to find on Peloton's own dark screens.
+        GradientDrawable blue = new GradientDrawable();
+        blue.setColor(0xFF0A84FF);
+        blue.setCornerRadius(14 * d);
+        button.setBackground(blue);
         button.setTextColor(Color.WHITE);
         button.setTextSize(16);
         button.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
