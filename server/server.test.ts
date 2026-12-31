@@ -121,3 +121,11 @@ test("a profile photo is kept, and a bad or huge one is dropped", () => {
   expect(by).toEqual({ a: ok, b: undefined, c: undefined });
   db.close();
 });
+
+test("Tread observations survive tablet sync and SQLite with edited miles", () => {
+  const db = open(":memory:");
+  const recorded = { ...walk, miles: 1.2, more: { peak_mph: 4.5, peak_grade: 3, tread_miles: 1.14, partial: 1 } };
+  db.add(parse({ ...one, workouts: [recorded] }));
+  expect(db.all().workouts).toEqual([recorded]);
+  db.close();
+});

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { buckets, cheer, dayStreak, thisWeek, total, weekStreak, type Workout } from "./activity";
+import { buckets, cheer, dayStreak, duration, thisWeek, total, weekStreak, type Workout } from "./activity";
 
 const now = new Date(2026, 11, 31, 12); // a Thursday
 const ago = (days: number, minutes = 30, mode: Workout["mode"] = "walk"): Workout => ({ at: new Date(2026, 11, 31 - days, 9).getTime(), mode, minutes, bpm: 100 + days });
@@ -43,4 +43,10 @@ test("other kinds are counted apart, and all years are shown", () => {
   const years = buckets(list, now, "years", "minutes");
   expect(years.map((b) => b.name)).toEqual(["2021", "2022", "2023", "2024", "2025", "2026"]);
   expect(years[0]!.run).toBe(45);
+});
+
+test("lap times preserve seconds across the hour", () => {
+  expect(duration(9)).toBe("00:09");
+  expect(duration(3599)).toBe("59:59");
+  expect(duration(3605)).toBe("1:00:05");
 });

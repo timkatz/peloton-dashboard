@@ -4,7 +4,13 @@ export interface Bluetooth { on: boolean; devices: { id: string; name: string; a
 export interface Heart { state: "off" | "searching" | "connecting" | "live" | "blocked"; bpm: number; name: string; chosen: boolean; average: number; peak: number; found: Record<string, string> }
 export interface Audio { open: boolean; app: string; playing: boolean; title: string; author: string; art: string }
 
+export interface Readings {
+  mph?: number; grade?: number; miles?: number; peak_mph?: number; peak_grade?: number; partial?: boolean;
+}
+
 interface Bridge {
+  recordMetrics(session: number, on: boolean, restored: boolean): void;
+  readings(): string;
   audio(): string;
   audioDo(what: "toggle" | "back" | "next" | "open"): void;
   apps(): string;
@@ -28,6 +34,8 @@ declare global { interface Window { Native?: Bridge; dashAway?: (away: boolean) 
 
 const say = (what: string) => () => console.log("native:", what);
 const sample: Bridge = {
+  recordMetrics: () => {},
+  readings: () => "{}",
   apps: () => JSON.stringify([{ id: "com.peloton.activity", name: "Peloton" }, { id: "com.netflix.mediaclient", name: "Netflix" }, { id: "org.mozilla.firefox", name: "Firefox" }]),
   audio: () => JSON.stringify({ open: true, app: "audible", playing: true, title: "A Sample Book", author: "Sample Author", art: "" }),
   audioDo: () => {},
@@ -49,3 +57,4 @@ export const bluetooth = () => JSON.parse(native.bluetooth()) as Bluetooth;
 export const heart = () => JSON.parse(native.heart()) as Heart;
 export const audio = () => JSON.parse(native.audio()) as Audio;
 export const installed = () => JSON.parse(native.apps()) as AppInfo[];
+export const readings = () => JSON.parse(native.readings()) as Readings;

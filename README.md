@@ -114,8 +114,9 @@ adb uninstall dev.local.workoutdash
 - **Come back from any app:** tap the floating **Dashboard** button on the left edge. Drag it up or down to move it.
 - **Leave a video or website:** tap **Close**. Over a video the buttons fade after a few seconds; tap anywhere to bring them back.
 - **Audiobook or music under a video:** open Audible or Spotify from the dock, sign in and start playing. The panel tucks away by itself and leaves a small player; tap its cover to open the panel again. Then pick a video. Videos start muted. In Peloton, Netflix and other apps, the same controls sit under the floating **Dashboard** button.
-- **Start:** choose **Walk** or **Run** at the top right, tap **Start**, then choose Just Run in Peloton. The dashboard's timer starts when you tap.
-- **Finish:** come back to the dashboard and tap **Finish**. Fix the minutes if they are off, add the miles from Peloton's bar if you like, and save.
+- **Start:** choose **Walk** or **Run** at the top right, tap **Start**, and the dashboard starts its own timer. It never opens or starts a Peloton workout. In Free Walk or Free Run, tap **Mark lap** for a split. Tap **Dashboard** to browse and tap the timer to return. Pausing or finishing only affects recording.
+- **Art screensaver:** open **Settings > Clock & Screensaver > Art**. Choose a collection, frame, mat, labels and rotation interval. The tablet and companion include four works in each of twelve collections from Hearth’s public-domain museum cache. [Catalog and museum credits](web/src/standby/art.json).
+- **Finish:** come back to the dashboard and tap **Finish**. Fix the minutes if they are off, check the miles against Peloton’s bar and save.
 
 ### People
 
@@ -128,7 +129,7 @@ Profiles have no passcode, and Audible, Spotify and Peloton stay signed in to on
 Tap the goal or streak widget to see the graphs and every past workout. Set your weekly minutes in **Settings > Goals & Streaks**, and choose whether a streak counts days in a row or weeks that reached the goal.
 
 - It counts only workouts recorded with this dashboard. It cannot see your Peloton history.
-- It cannot read the belt, so minutes come from its own timer and miles are typed in.
+- Minutes come from the dashboard timer. An experimental Tread listener can fill in observed miles and show speed and incline if Peloton supplies readings. The initial Just Run test produced no readings. Expect to enter distance manually. You can always enter miles manually. See [Tread notes](docs/devices/tread.md).
 - Workouts are kept on the tablet, and on the companion if you connect one. Removing the app deletes the tablet's copy.
 
 ### Heart rate bands
@@ -221,6 +222,13 @@ docs/     Screenshots and notes on each machine.
 ```
 
 `cd web && bun install && bun run dev` runs the demo in a browser. `?demo`, `?settings=look` and `?standby=flip` open it in a given state. `bun run check` checks types, `bun test` tests the streak and goal math, and `bin/screenshots` retakes the pictures above.
+
+## Releases
+
+[GitHub releases](https://github.com/timkatz/peloton-dashboard/releases) use
+`vYYYY.MM.DD` in Pacific time, with `.1`, `.2` and so on for additional
+releases that day. Build from the tagged source with the install instructions
+above. Keep the same signing key to update an existing installation.
 
 ## License
 

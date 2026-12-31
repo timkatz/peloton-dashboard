@@ -137,6 +137,7 @@ public class MainActivity extends Activity {
                 b.compress(Bitmap.CompressFormat.PNG, 100, out);
                 return new WebResourceResponse("image/png", null, new ByteArrayInputStream(out.toByteArray()));
             }
+            if (path.endsWith(".jpg")) return new WebResourceResponse("image/jpeg", null, getAssets().open("web" + path));
             String type = path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css"
                 : path.endsWith(".woff2") ? "font/woff2" : path.endsWith(".svg") ? "image/svg+xml" : "text/html";
             return new WebResourceResponse(type, "utf-8", getAssets().open("web" + path));
@@ -193,6 +194,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String audio() { return side.now(); }
         /** "toggle", "back", "next", or "open" for the full panel. */
         @JavascriptInterface public void audioDo(String what) { ui.post(() -> { if ("open".equals(what)) side.show(null); else side.act(what); }); }
+        @JavascriptInterface public void recordMetrics(long session, boolean on, boolean restored) {
+            machine.stats.record(session, on, restored);
+        }
+        @JavascriptInterface public String readings() { return machine.stats.snapshot(android.os.SystemClock.elapsedRealtime()); }
         @JavascriptInterface public String machine() { return DeviceProfile.current().kind; }
         @JavascriptInterface public void openApp(String id) {
             ui.post(() -> {

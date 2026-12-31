@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dropdown from "../lib/Dropdown.svelte";
   // Settings: people and goals, tablets, the page's look, and the data itself.
   import { CHARACTERS } from "../../../shared/characters";
   import { readHistory, withoutDoubles, type History } from "../../../shared/peloton";
@@ -143,7 +144,7 @@
         </div>
         <div class="group"><span class="label">Bring in your Peloton history</span>
           <div class="section">
-            {#if all.people.length > 1}<label class="item"><span>For</span><select bind:value={whose}>{#each all.people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>{/if}
+            {#if all.people.length > 1}<div class="item"><span>For</span><Dropdown label="Import workouts for" options={all.people} value={whose} change={id => (whose = id)} /></div>{/if}
             {#if read}
               <div class="item"><span class="two">{fresh.length ? `${fresh.length.toLocaleString()} new workouts` : "Nothing new in this file"}<small>{read.workouts.length.toLocaleString()} in the file{read.workouts.length ? `, ${month(read.workouts[0]!.at)} to ${month(read.workouts.at(-1)!.at)}` : ""}{read.skipped ? `. ${read.skipped} had no date or length` : ""}</small></span>
                 {#if fresh.length}<button class="add" disabled={busy || !whose} onclick={bring}>{busy ? "Adding…" : `Add to ${all.people.find((p) => p.id === whose)?.name ?? ""}`}</button>{/if}</div>

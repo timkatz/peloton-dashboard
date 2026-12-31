@@ -1,7 +1,7 @@
 <script lang="ts">
   // Everyone's workouts, on a phone or a computer.
   import { empty, workoutKey, type Shared, type SyncWorkout } from "../../../shared/sync";
-  import { buckets, cheer, COLORS, kindOf, nameOf, dayStreak, thisWeek, total, weekStreak, type Measure, type Mode, type Span } from "../lib/activity";
+  import { buckets, cheer, COLORS, kindOf, nameOf, treadPeaks, dayStreak, thisWeek, total, weekStreak, type Measure, type Mode, type Span } from "../lib/activity";
   import Avatar from "../lib/Avatar.svelte";
   import Icon from "../lib/Icon.svelte";
   import Sheet from "../lib/Sheet.svelte";
@@ -113,7 +113,7 @@
         {#each list.slice(-count).reverse() as w (w.at)}
           <div class="workout">
             <i style="background: {COLORS[kindOf(w)]}"></i>
-            <div><b title={nameOf(w)}>{nameOf(w)}</b><span>{new Date(w.at).toLocaleDateString(undefined, new Date(w.at).getFullYear() === now.getFullYear() ? { weekday: "short", month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" })}</span></div>
+            <div><b title={nameOf(w)}>{nameOf(w)}</b>{#if treadPeaks(w)}<span>{treadPeaks(w)}</span>{/if}<span>{new Date(w.at).toLocaleDateString(undefined, new Date(w.at).getFullYear() === now.getFullYear() ? { weekday: "short", month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" })}</span></div>
             <div class="nums"><b>{w.minutes} min</b><span>{[w.miles && `${w.miles.toFixed(1)} mi`, w.bpm && `${w.bpm} BPM`].filter(Boolean).join(" · ")}</span></div>
             <button class:sure={asked === workoutKey(w)} onclick={() => { if (asked === workoutKey(w)) void change({ removed: [workoutKey(w)] }); else asked = workoutKey(w); }}>{asked === workoutKey(w) ? "Sure?" : "Delete"}</button>
           </div>

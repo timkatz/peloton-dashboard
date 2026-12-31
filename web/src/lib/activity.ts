@@ -7,6 +7,11 @@ export const kindOf = (w: { mode: Mode }): Kind => (w.mode === "workout" ? "othe
 export const COLORS: Record<Kind, string> = { walk: "#0a84ff", run: "#e8710a", other: "#199e70" };
 /** What to call it: a class by its title. */
 export const nameOf = (w: Workout) => String(w.more?.title ?? w.more?.kind ?? { walk: "Walk", run: "Run", workout: "Workout" }[w.mode])
+export function treadPeaks(w: Workout) {
+  const { peak_mph, peak_grade } = w.more ?? {};
+  return typeof peak_mph === "number" && typeof peak_grade === "number"
+    ? `Peaks · ${peak_mph.toFixed(1)} mph · ${peak_grade.toFixed(1)}%` : "";
+}
 export type Span = "days" | "weeks" | "months" | "years";
 export type Measure = "minutes" | "miles" | "bpm";
 
@@ -71,4 +76,10 @@ export function cheer(list: Workout[], now: Date, goal: number): { title: string
   if (before && done > before) return { title: "Ahead of last week", text: `Up ${done - before} min already` };
   if (today) return { title: "Today is done", text: `${goal - done} min left this week` };
   return { title: "Ready when you are", text: `${goal - done} min left this week` };
+}
+
+export function duration(seconds: number) {
+  const two = (n: number) => String(n).padStart(2, "0");
+  const hours = Math.floor(seconds / 3600);
+  return (hours ? hours + ":" : "") + two(Math.floor(seconds / 60) % 60) + ":" + two(seconds % 60);
 }

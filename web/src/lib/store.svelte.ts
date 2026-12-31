@@ -71,16 +71,27 @@ if (query.get("standby")) prefs.face = query.get("standby")!;
 export const ui = $state({ settings: query.get("settings") as Page | null, apps: query.has("apps"), activity: query.has("activity"), finish: query.has("finish"), standby: query.has("standby"), away: false });
 
 // ---- The workout under way. Kept, so a restart of the app does not lose it ----
-const idle = { active: false, on: false, mode: prefs.mode, started: 0, saved: 0, since: 0 };
+const idle = { laps: [] as number[], active: false, on: false, mode: prefs.mode, started: 0, saved: 0, since: 0 };
 export function stored<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback; } catch { return fallback; }
 }
-export const session = $state(demo ? idle : { ...idle, ...stored("session", idle) });
-const keepSession = () => { if (!demo) localStorage.setItem("session", JSON.stringify(session)); };
+export const session = $state(demo ? { ...idle } : { ...idle, ...stored("session", idle) });
+if (!demo && session.active) native.recordMetrics(session.started, session.on, true);
+function keepSession() {
+  if (demo) return;
+  native.recordMetrics(session.started, session.on, false);
+  localStorage.setItem("session", JSON.stringify(session));
+}
 export const elapsed = (now: Date) => Math.max(0, Math.floor((session.saved + (session.on ? now.getTime() - session.since : 0)) / 1000));
 export function startSession() {
   native.heartReset();
-  Object.assign(session, { active: true, on: true, mode: prefs.mode, started: Date.now(), saved: 0, since: Date.now() });
+  Object.assign(session, { laps: [], active: true, on: true, mode: prefs.mode, started: Date.now(), saved: 0, since: Date.now() });
+  keepSession();
+}
+export function markLap() {
+  const seconds = elapsed(new Date());
+  if (!session.on || seconds <= (session.laps.at(-1) ?? 0)) return;
+  session.laps.push(seconds);
   keepSession();
 }
 export function pauseSession() {

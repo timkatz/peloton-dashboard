@@ -1,5 +1,6 @@
 <script lang="ts">
   import Activity from "./Activity.svelte";
+  import FreeRun from "./FreeRun.svelte";
   import Finish from "./Finish.svelte";
   import { buckets, cheer, dayStreak, thisWeek, total, weekStreak } from "./lib/activity";
   import Avatar from "./lib/Avatar.svelte";
@@ -11,16 +12,19 @@
   import { dateText, timeText } from "./lib/format";
   import { hold } from "./lib/hold";
   import Icon from "./lib/Icon.svelte";
-  import { audio, heart, installed, isTread, native } from "./lib/native";
+  import { audio, heart, installed, isTread, native, readings } from "./lib/native";
   import Settings from "./Settings.svelte";
   import { SITES } from "./lib/sites";
-  import { elapsed, history, look, pauseSession, prefs, save, session, startSession, ui, weather, type WidgetId } from "./lib/store.svelte";
+  import { elapsed, history, look, markLap, pauseSession, prefs, save, session, startSession, ui, weather, type WidgetId } from "./lib/store.svelte";
   import { GROUPS, type Video } from "./lib/videos";
   import { tintStyle } from "./lib/wallpapers";
   import { standbyFaces } from "./standby/faces";
   import FaceView from "./standby/FaceView.svelte";
 
   let apps = $state(installed());
+  let details = $state(false);
+  function toggleTimer() { pauseSession(); tread = readings(); }
+  let tread = $state(readings());
   let pulse = $state(heart());
   let sound = $state(audio());
   let current = $derived(look());
@@ -46,6 +50,8 @@
   function start() {
     // Our own timer. We do not open Peloton: you walk and watch what you like.
     startSession();
+    details = isTread;
+    tread = readings();
   }
 
   // Idle: after a while with no touch, the chosen face takes over. Never behind a video or app.
@@ -54,13 +60,14 @@
   window.dashAway = (away) => {
     ui.away = away;
     touched = Date.now();
-    if (!away) { apps = installed(); sound = audio(); }
+    if (!away) { tread = readings(); apps = installed(); sound = audio(); }
   };
   setInterval(() => {
     if (ui.away) return;
+    tread = readings();
     pulse = heart();
     sound = audio();
-    if (prefs.idleSeconds && !ui.standby && !ui.finish && Date.now() - touched > prefs.idleSeconds * 1000) {
+    if (!session.active && prefs.idleSeconds && !ui.standby && !ui.finish && Date.now() - touched > prefs.idleSeconds * 1000) {
       ui.settings = null;
       ui.apps = false;
       ui.activity = false;
@@ -115,10 +122,15 @@
     {#each widgets as id (id)}
       {#if id === "start"}
         {#if session.active}
-          <div class="tile on">
-            <span class="number">{timerText}</span>
+          <div class="tile on timer">
+            {#if isTread}
+              <button class="number" aria-label="Workout details" onclick={() => (details = true)}>{timerText}<small>↗</small></button>
+            {:else}<span class="number">{timerText}</span>{/if}
+            {#if session.on && tread.mph != null && tread.grade != null}
+              <span>{tread.mph.toFixed(1)} mph · {tread.grade.toFixed(1)}% incline</span>
+            {/if}
             <span class="buttons">
-              <button class="round" aria-label={session.on ? "Pause timer" : "Resume timer"} onclick={pauseSession}><Icon name={session.on ? "pause" : "play"} size="1.5rem" /></button>
+              <button class="round" aria-label={session.on ? "Pause timer" : "Resume timer"} onclick={toggleTimer}><Icon name={session.on ? "pause" : "play"} size="1.5rem" /></button>
               <button class="pill" onclick={() => (ui.finish = true)}>Finish</button>
             </span>
           </div>
@@ -227,6 +239,9 @@
     </div>
   {/if}
   {#if ui.activity}<Activity />{/if}
+  {#if details && session.active}
+    <FreeRun {pulse} {tread} {seconds} pause={toggleTimer} close={() => (details = false)} lap={markLap} />
+  {/if}
   {#if ui.finish}<Finish {pulse} />{/if}
   {#if ui.settings}<Settings {apps} {pulse} />{/if}
   {#if people.choosing}<People />{/if}
@@ -244,6 +259,8 @@
   .date { white-space: nowrap; display: flex; gap: 1.2rem; font-size: 1.35rem; font-weight: 500; color: var(--ink-2); }
   .widgets { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--n) - 1) * 1rem) / var(--n)); gap: 1rem; height: 9.75rem; flex-shrink: 0; margin: 0 -2rem -1.5rem; padding: 0 2rem 1.5rem; overflow-x: auto; scrollbar-width: none; }
   .widgets:empty { display: none; }
+  .timer { gap: 0.35rem; padding: 0.45rem; }
+  .timer .number { font-size: 2.45rem; background: none; padding: 0; }
   .number { font-family: var(--font-rounded); font-size: 3.1rem; line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .number small { margin-left: 0.3rem; font-size: 1rem; letter-spacing: 0; color: var(--ink-2); }
   .buttons { display: flex; align-items: center; gap: 0.7rem; }

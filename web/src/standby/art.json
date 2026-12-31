@@ -1,0 +1,458 @@
+[
+  {
+    "id": "vangogh",
+    "name": "Van Gogh",
+    "items": [
+      {
+        "title": "Sunflowers",
+        "artist": "Vincent van Gogh",
+        "date": "1887",
+        "image": "/art/vangogh-0.jpg",
+        "ratio": 1.415,
+        "link": "https://www.metmuseum.org/art/collection/search/436524"
+      },
+      {
+        "title": "First Steps, after Millet",
+        "artist": "Vincent van Gogh",
+        "date": "1890",
+        "image": "/art/vangogh-1.jpg",
+        "ratio": 1.261,
+        "link": "https://www.metmuseum.org/art/collection/search/436526"
+      },
+      {
+        "title": "Cypresses",
+        "artist": "Vincent van Gogh",
+        "date": "1889",
+        "image": "/art/vangogh-2.jpg",
+        "ratio": 0.793,
+        "link": "https://www.metmuseum.org/art/collection/search/437980"
+      },
+      {
+        "title": "L'Arlésienne: Madame Joseph-Michel Ginoux (Marie Julien, 1848–1911)",
+        "artist": "Vincent van Gogh",
+        "date": "1888–89",
+        "image": "/art/vangogh-3.jpg",
+        "ratio": 0.795,
+        "link": "https://www.metmuseum.org/art/collection/search/436529"
+      }
+    ]
+  },
+  {
+    "id": "monet",
+    "name": "Monet",
+    "items": [
+      {
+        "title": "Stacks of Wheat (End of Summer)",
+        "artist": "Claude Monet",
+        "date": "1890–91",
+        "image": "/art/monet-0.jpg",
+        "ratio": 1.693,
+        "link": "https://www.artic.edu/artworks/64818"
+      },
+      {
+        "title": "Stacks of Wheat (End of Day, Autumn)",
+        "artist": "Claude Monet",
+        "date": "1890–91",
+        "image": "/art/monet-1.jpg",
+        "ratio": 1.537,
+        "link": "https://www.artic.edu/artworks/14624"
+      },
+      {
+        "title": "Poppy Field (Giverny)",
+        "artist": "Claude Monet",
+        "date": "1890–91",
+        "image": "/art/monet-2.jpg",
+        "ratio": 1.54,
+        "link": "https://www.artic.edu/artworks/4783"
+      },
+      {
+        "title": "The Beach at Sainte-Adresse",
+        "artist": "Claude Monet",
+        "date": "1867",
+        "image": "/art/monet-3.jpg",
+        "ratio": 1.353,
+        "link": "https://www.artic.edu/artworks/14598"
+      }
+    ]
+  },
+  {
+    "id": "impressionists",
+    "name": "Impressionists",
+    "items": [
+      {
+        "title": "Stacks of Wheat (End of Summer)",
+        "artist": "Claude Monet",
+        "date": "1890–91",
+        "image": "/art/impressionists-0.jpg",
+        "ratio": 1.693,
+        "link": "https://www.artic.edu/artworks/64818"
+      },
+      {
+        "title": "The Crystal Palace",
+        "artist": "Camille Pissarro",
+        "date": "1871",
+        "image": "/art/impressionists-1.jpg",
+        "ratio": 1.574,
+        "link": "https://www.artic.edu/artworks/110541"
+      },
+      {
+        "title": "Arrival of the Normandy Train, Gare Saint-Lazare",
+        "artist": "Claude Monet",
+        "date": "1877",
+        "image": "/art/impressionists-2.jpg",
+        "ratio": 1.333,
+        "link": "https://www.artic.edu/artworks/16571"
+      },
+      {
+        "title": "Young Spartan Girls Challenging Boys",
+        "artist": "Hilaire Germain Edgar Degas",
+        "date": "c. 1860",
+        "image": "/art/impressionists-3.jpg",
+        "ratio": 1.341,
+        "link": "https://www.artic.edu/artworks/13487"
+      }
+    ]
+  },
+  {
+    "id": "degas",
+    "name": "Degas",
+    "items": [
+      {
+        "title": "Young Spartan Girls Challenging Boys",
+        "artist": "Hilaire Germain Edgar Degas",
+        "date": "c. 1860",
+        "image": "/art/degas-0.jpg",
+        "ratio": 1.341,
+        "link": "https://www.artic.edu/artworks/13487"
+      },
+      {
+        "title": "Portrait of Mme Lisle and Mme Loubens",
+        "artist": "Hilaire Germain Edgar Degas",
+        "date": "c. 1867",
+        "image": "/art/degas-1.jpg",
+        "ratio": 1.163,
+        "link": "https://www.artic.edu/artworks/79586"
+      },
+      {
+        "title": "The Millinery Shop",
+        "artist": "Hilaire Germain Edgar Degas",
+        "date": "1879-86",
+        "image": "/art/degas-2.jpg",
+        "ratio": 1.101,
+        "link": "https://www.artic.edu/artworks/14572"
+      },
+      {
+        "title": "Henri Degas and His Niece Lucie Degas (The Artist's Uncle and Cousin)",
+        "artist": "Hilaire Germain Edgar Degas",
+        "date": "1875–76",
+        "image": "/art/degas-3.jpg",
+        "ratio": 1.195,
+        "link": "https://www.artic.edu/artworks/14574"
+      }
+    ]
+  },
+  {
+    "id": "cezanne",
+    "name": "Cézanne",
+    "items": [
+      {
+        "title": "Bathers",
+        "artist": "Paul Cezanne",
+        "date": "1890–94",
+        "image": "/art/cezanne-0.jpg",
+        "ratio": 1.621,
+        "link": "https://www.artic.edu/artworks/109418"
+      },
+      {
+        "title": "The Bay of Marseille, Seen from L'Estaque",
+        "artist": "Paul Cezanne",
+        "date": "c. 1885",
+        "image": "/art/cezanne-1.jpg",
+        "ratio": 1.248,
+        "link": "https://www.artic.edu/artworks/16487"
+      },
+      {
+        "title": "The Basket of Apples",
+        "artist": "Paul Cezanne",
+        "date": "c. 1893",
+        "image": "/art/cezanne-2.jpg",
+        "ratio": 1.253,
+        "link": "https://www.artic.edu/artworks/111436"
+      },
+      {
+        "title": "The Plate of Apples",
+        "artist": "Paul Cezanne",
+        "date": "c. 1877",
+        "image": "/art/cezanne-3.jpg",
+        "ratio": 1.2,
+        "link": "https://www.artic.edu/artworks/65811"
+      }
+    ]
+  },
+  {
+    "id": "american",
+    "name": "American masters",
+    "items": [
+      {
+        "title": "Nocturne: Blue and Gold—Southampton Water",
+        "artist": "James McNeill Whistler",
+        "date": "1872",
+        "image": "/art/american-0.jpg",
+        "ratio": 1.513,
+        "link": "https://www.artic.edu/artworks/56905"
+      },
+      {
+        "title": "Coast Scene, Bathers",
+        "artist": "James McNeill Whistler",
+        "date": "1884–85",
+        "image": "/art/american-1.jpg",
+        "ratio": 1.669,
+        "link": "https://www.artic.edu/artworks/14309"
+      },
+      {
+        "title": "The Herring Net",
+        "artist": "Winslow Homer",
+        "date": "1885",
+        "image": "/art/american-2.jpg",
+        "ratio": 1.626,
+        "link": "https://www.artic.edu/artworks/25865"
+      },
+      {
+        "title": "Croquet Scene",
+        "artist": "Winslow Homer",
+        "date": "1866",
+        "image": "/art/american-3.jpg",
+        "ratio": 1.64,
+        "link": "https://www.artic.edu/artworks/44018"
+      }
+    ]
+  },
+  {
+    "id": "turner",
+    "name": "Turner and Constable",
+    "items": [
+      {
+        "title": "Landscape with Cottages",
+        "artist": "John Constable",
+        "date": "1809–10",
+        "image": "/art/turner-0.jpg",
+        "ratio": 2.022,
+        "link": "https://www.artic.edu/artworks/49651"
+      },
+      {
+        "title": "Valley of Aosta: Snowstorm, Avalanche, and Thunderstorm",
+        "artist": "Joseph Mallord William Turner",
+        "date": "1836–37",
+        "image": "/art/turner-1.jpg",
+        "ratio": 1.341,
+        "link": "https://www.artic.edu/artworks/109938"
+      },
+      {
+        "title": "Stoke-by-Nayland",
+        "artist": "John Constable",
+        "date": "1836",
+        "image": "/art/turner-2.jpg",
+        "ratio": 1.359,
+        "link": "https://www.artic.edu/artworks/4758"
+      },
+      {
+        "title": "Landscape (The Lock)",
+        "artist": "John Constable",
+        "date": "c. 1820–25",
+        "image": "/art/turner-3.jpg",
+        "ratio": 1.291,
+        "link": "https://www.artic.edu/artworks/879"
+      }
+    ]
+  },
+  {
+    "id": "spanish",
+    "name": "Spanish masters",
+    "items": [
+      {
+        "title": "Kitchen Scene",
+        "artist": "Diego Velázquez",
+        "date": "1618–20",
+        "image": "/art/spanish-0.jpg",
+        "ratio": 1.933,
+        "link": "https://www.artic.edu/artworks/21934"
+      },
+      {
+        "title": "Friar Pedro Shoots El Maragato as His Horse Runs Off",
+        "artist": "Francisco José de Goya y Lucientes",
+        "date": "c. 1806",
+        "image": "/art/spanish-1.jpg",
+        "ratio": 1.325,
+        "link": "https://www.artic.edu/artworks/16362"
+      },
+      {
+        "title": "El Maragato Threatens Friar Pedro de Zaldivia with His Gun",
+        "artist": "Francisco José de Goya y Lucientes",
+        "date": "c. 1806",
+        "image": "/art/spanish-2.jpg",
+        "ratio": 1.308,
+        "link": "https://www.artic.edu/artworks/20692"
+      },
+      {
+        "title": "Portrait of General José Manuel Romero",
+        "artist": "Francisco José de Goya y Lucientes",
+        "date": "c. 1810",
+        "image": "/art/spanish-3.jpg",
+        "ratio": 0.786,
+        "link": "https://www.artic.edu/artworks/89043"
+      }
+    ]
+  },
+  {
+    "id": "japan",
+    "name": "Japanese prints",
+    "items": [
+      {
+        "title": "Poem by Jitō Tenno (Empress Jitō), from the series One Hundred Poems Explained by the Nurse (Hyakunin isshu uba ga etoki)",
+        "artist": "Katsushika Hokusai",
+        "date": "1839",
+        "image": "/art/japan-0.jpg",
+        "ratio": 1.447,
+        "link": "https://www.metmuseum.org/art/collection/search/36485"
+      },
+      {
+        "title": "Kintai Bridge in Suō Province (Suō no kuni Kintaibashi), from the series Remarkable Views of Bridges in Various Provinces (Shokoku meikyō kiran)",
+        "artist": "Katsushika Hokusai",
+        "date": "1827–30",
+        "image": "/art/japan-1.jpg",
+        "ratio": 1.448,
+        "link": "https://www.metmuseum.org/art/collection/search/36489"
+      },
+      {
+        "title": "New Year's Day at the Ōgiya Brothel, Yoshiwara",
+        "artist": "Katsushika Hokusai",
+        "date": "ca. 1804",
+        "image": "/art/japan-2.jpg",
+        "ratio": 3.141,
+        "link": "https://www.metmuseum.org/art/collection/search/36483"
+      },
+      {
+        "title": "Haneda Rakugan",
+        "artist": "Utagawa Hiroshige",
+        "date": "ca. 1835",
+        "image": "/art/japan-3.jpg",
+        "ratio": 1.458,
+        "link": "https://www.metmuseum.org/art/collection/search/36512"
+      }
+    ]
+  },
+  {
+    "id": "postimpressionists",
+    "name": "Post-Impressionists",
+    "items": [
+      {
+        "title": "Equestrienne (At the Cirque Fernando)",
+        "artist": "Henri de Toulouse-Lautrec",
+        "date": "1887–88",
+        "image": "/art/postimpressionists-0.jpg",
+        "ratio": 1.588,
+        "link": "https://www.artic.edu/artworks/16146"
+      },
+      {
+        "title": "Sawmill, Outskirts of Paris",
+        "artist": "Henri Rousseau",
+        "date": "c. 1893/95",
+        "image": "/art/postimpressionists-1.jpg",
+        "ratio": 1.861,
+        "link": "https://www.artic.edu/artworks/68433"
+      },
+      {
+        "title": "Final Study for \"Bathers at Asnières\"",
+        "artist": "Georges Seurat",
+        "date": "1883",
+        "image": "/art/postimpressionists-2.jpg",
+        "ratio": 1.603,
+        "link": "https://www.artic.edu/artworks/20199"
+      },
+      {
+        "title": "A Sunday on La Grande Jatte — 1884",
+        "artist": "Georges Seurat",
+        "date": "1884–86, border added 1888–89",
+        "image": "/art/postimpressionists-3.jpg",
+        "ratio": 1.492,
+        "link": "https://www.artic.edu/artworks/27992"
+      }
+    ]
+  },
+  {
+    "id": "dutch",
+    "name": "Dutch masters",
+    "items": [
+      {
+        "title": "Landscape with a Village in the Distance",
+        "artist": "Jacob van Ruisdael",
+        "date": "1646",
+        "image": "/art/dutch-0.jpg",
+        "ratio": 1.439,
+        "link": "https://www.metmuseum.org/art/collection/search/437545"
+      },
+      {
+        "title": "Christ with a Staff",
+        "artist": "Rembrandt",
+        "date": "",
+        "image": "/art/dutch-1.jpg",
+        "ratio": 0.837,
+        "link": "https://www.metmuseum.org/art/collection/search/437407"
+      },
+      {
+        "title": "Anna van der Aar (born 1576/77, died after 1626)",
+        "artist": "Frans Hals",
+        "date": "1626",
+        "image": "/art/dutch-2.jpg",
+        "ratio": 0.747,
+        "link": "https://www.metmuseum.org/art/collection/search/436618"
+      },
+      {
+        "title": "Portrait of a Man (\"The Auctioneer\")",
+        "artist": "Rembrandt",
+        "date": "probably ca. 1658–62",
+        "image": "/art/dutch-3.jpg",
+        "ratio": 0.801,
+        "link": "https://www.metmuseum.org/art/collection/search/437406"
+      }
+    ]
+  },
+  {
+    "id": "renaissance",
+    "name": "Renaissance",
+    "items": [
+      {
+        "title": "Madonna and Child with Saints",
+        "artist": "Giovanni Bellini",
+        "date": "ca. 1505–10",
+        "image": "/art/renaissance-0.jpg",
+        "ratio": 1.572,
+        "link": "https://www.metmuseum.org/art/collection/search/435642"
+      },
+      {
+        "title": "Doge Andrea Gritti (1455–1538)",
+        "artist": "Titian",
+        "date": "",
+        "image": "/art/renaissance-1.jpg",
+        "ratio": 0.798,
+        "link": "https://www.metmuseum.org/art/collection/search/437830"
+      },
+      {
+        "title": "Alfonso d'Este (1486–1534), Duke of Ferrara",
+        "artist": "Titian",
+        "date": "",
+        "image": "/art/renaissance-2.jpg",
+        "ratio": 0.779,
+        "link": "https://www.metmuseum.org/art/collection/search/437828"
+      },
+      {
+        "title": "Alessandro Vittoria (1525–1608)",
+        "artist": "Paolo Veronese (Paolo Caliari)",
+        "date": "ca. 1580",
+        "image": "/art/renaissance-3.jpg",
+        "ratio": 0.785,
+        "link": "https://www.metmuseum.org/art/collection/search/437889"
+      }
+    ]
+  }
+]

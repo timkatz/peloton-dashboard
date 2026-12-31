@@ -79,3 +79,18 @@ From reading Peloton's app code. Not yet proven with a live workout.
 
 - Machine-specific facts go in `docs/devices/`; device code in its profile.
 - There is **no CLAUDE.md** — this file is the single instructions file.
+
+## Issues and releases
+
+- Track every user request, bug and feature idea in a GitHub issue. Search
+  existing issues first, then update or create one per distinct outcome.
+  Link code and validation to the issue. Leave unverified hardware work open.
+- Never put private workout data, photos, addresses, serial numbers or exports
+  in public issues, tests, commits or release notes.
+- Use CalVer for GitHub releases. Set Android versionName to the Pacific date
+  YYYY.MM.DD, then append .1, .2 and so on for later releases on that date.
+  Increment versionCode on every release. Use a matching v-prefixed tag.
+- Before publishing, run the web checks, both web builds, Bun tests, the
+  offline TreadStats test and assembleDebug. Verify the tag points to the
+  tested commit. Distinguish demo tests from real-device results. Never
+  publish a debug-signed APK. Publishing does not authorize installation.

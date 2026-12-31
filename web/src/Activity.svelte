@@ -1,6 +1,6 @@
 <script lang="ts">
   // Everything recorded so far: how the week is going, the trend, and each workout.
-  import { buckets, COLORS, dayStreak, kindOf, nameOf, thisWeek, total, weekStreak, type Measure, type Span } from "./lib/activity";
+  import { buckets, COLORS, dayStreak, kindOf, nameOf, treadPeaks, thisWeek, total, weekStreak, type Measure, type Span } from "./lib/activity";
   import { clock } from "./lib/clock.svelte";
   import { history, prefs, removeWorkout, ui } from "./lib/store.svelte";
   import Sheet from "./lib/Sheet.svelte";
@@ -41,7 +41,7 @@
         <div class="section">
           {#each list.slice(-60).reverse() as w (w.at)}
             <div class="item">
-              <span class="what"><i style="background: {COLORS[kindOf(w)]}"></i><b class="cut">{nameOf(w)}</b></span>
+              <span class="what"><i style="background: {COLORS[kindOf(w)]}"></i><span class="cut"><b>{nameOf(w)}</b>{#if treadPeaks(w)}<br/><small>{treadPeaks(w)}</small>{/if}</span></span>
               <span>{new Date(w.at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span>
               <span>{w.minutes} min</span><span>{w.miles ? `${w.miles.toFixed(1)} mi` : "–"}</span><span>{w.bpm ? `${w.bpm} BPM` : "–"}</span>
               <button class:sure={asked === w.at} onclick={() => { if (asked === w.at) removeWorkout(w.at); else asked = w.at; }}>{asked === w.at ? "Tap to delete" : "Delete"}</button>

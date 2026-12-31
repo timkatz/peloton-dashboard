@@ -1,6 +1,8 @@
 // The standby face catalogue. A new face is one component file plus one line here.
 import type { Component } from "svelte";
 import type { StandbyProps } from "../types";
+import Art from "./Art.svelte";
+import catalog from "../art.json";
 import Aurora from "./Aurora.svelte";
 import Day from "./Day.svelte";
 import Digital from "./Digital.svelte";
@@ -28,6 +30,24 @@ export interface FaceChoice {
 }
 
 const pick = (...names: string[]) => names.map((name) => ({ id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name }));
+
+const ART_CHOICES: FaceChoice[] = [
+  { id: "collection", name: "Collection", values: catalog.map(({ id, name }) => ({ id, name })), initial: "vangogh", part: "Paintings" },
+  { id: "frame", name: "Frame", values: pick("None", "Black", "White", "Oak", "Walnut", "Gold"), initial: "none", part: "Picture" },
+  { id: "size", name: "Size", values: [{ id: "full-screen", name: "Full screen" }, { id: "full-framed", name: "Full, framed" }, ...pick("Large", "Medium", "Small")], initial: "large", part: "Picture" },
+  { id: "order", name: "Order", values: [{ id: "in-order", name: "In order" }, { id: "shuffled", name: "Shuffled" }], initial: "in-order", part: "Paintings" },
+  { id: "shapes", name: "Paintings shown", values: [{ id: "any", name: "Any shape" }, { id: "wide", name: "Wide ones only" }], initial: "any", part: "Picture" },
+  { id: "fit", name: "When framed to the screen", values: [{ id: "balanced", name: "Trimmed a little" }, { id: "whole", name: "Whole painting" }, { id: "crop", name: "Fill the screen" }], initial: "balanced", part: "Picture" },
+  { id: "mat", name: "Mat", values: pick("None", "Thin", "Narrow", "Medium", "Wide"), initial: "none", part: "Picture" },
+  { id: "matcolor", name: "Mat color", values: pick("White", "Cream", "Stone", "Charcoal", "Black"), initial: "white", part: "Picture" },
+  { id: "wall", name: "Wall", values: pick("Picture", "Mat", "Dark", "Light", "Color", "Black"), initial: "picture", part: "Wall" },
+  { id: "label", name: "Label", values: [{ id: "title-and-painter", name: "Always" }, { id: "briefly", name: "With each new painting" }, { id: "hidden", name: "Hidden" }], initial: "title-and-painter", part: "Label" },
+  { id: "labelsize", name: "Label size", values: pick("Extra small", "Small", "Medium", "Large", "Extra large"), initial: "medium", part: "Label" },
+  { id: "labelstyle", name: "Over the picture", values: [{ id: "glass", name: "Dark glass" }, { id: "light", name: "Light glass" }, { id: "card", name: "Museum card" }, { id: "plain", name: "Text only" }], initial: "glass", part: "Label" },
+  { id: "corner", name: "Corner", values: pick("Clock", "Clock and date", "Clock and weather", "Weather", "Nothing"), initial: "clock", part: "Corner" },
+  { id: "cornersize", name: "Corner size", values: pick("Extra small", "Small", "Medium", "Large", "Extra large"), initial: "medium", part: "Corner" },
+  { id: "every", name: "New painting every", values: pick("1 min", "3 min", "10 min", "1 hour"), initial: "3-min", part: "Picture" },
+];
 
 const LANDSCAPE_CHOICES: FaceChoice[] = [
   { id: "scene", name: "Scene", values: pick("Hills", "Mountains", "Dunes", "Ocean", "Forest", "City"), initial: "hills", part: "Scene" },
@@ -83,6 +103,7 @@ export interface StandbyFace {
 
 export const standbyFaces: StandbyFace[] = [
   { id: "numerals", name: "Analog", component: Analog, color: true, font: true, choices: ANALOG_CHOICES },
+  { id: "art", name: "Art", component: Art, font: true, art: true, color: true, choices: ART_CHOICES },
   { id: "tall", name: "Tall", component: Tall, color: true, choices: TALL_CHOICES },
   { id: "landscape", name: "Landscape", component: Landscape, font: true, color: true, choices: LANDSCAPE_CHOICES },
   { id: "duo", name: "Duo", component: Duo, color: true, choices: [ALSO] },

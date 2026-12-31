@@ -1,6 +1,7 @@
 <script lang="ts">
   // The settings that belong to a person rather than to a machine. The tablet and the
   // companion both show these, and both change the same `prefs`.
+  import Dropdown from "./lib/Dropdown.svelte";
   import AppIcon from "./lib/AppIcon.svelte";
   import { clock } from "./lib/clock.svelte";
   import Icon from "./lib/Icon.svelte";
@@ -83,7 +84,17 @@
     </div>
     {#if face.color}<div class="group"><span class="label">Color</span><div class="swatches">{#each TINTS as t (t.id)}<button class="swatch" style={tintStyle(t)} aria-label={t.name} aria-pressed={t.id === (mine?.tint ?? prefs.tint)} onclick={() => edit((f) => (f.tint = t.id))}></button>{/each}</div></div>{/if}
     {#if face.font}<div class="group"><span class="label">Typeface</span><div class="chips"><button aria-pressed={!mine?.font} onclick={() => edit((f) => delete f.font)}>Original</button>{#each FACE_FONTS as t (t.id)}<button aria-pressed={mine?.font === t.id} style="font-family: {t.stack}" onclick={() => edit((f) => (f.font = t.id))}>{t.name}</button>{/each}</div></div>{/if}
+    {#if face.art}
+      <div class="section">
+        {#each face.choices ?? [] as c (c.id)}
+          <div class="item"><span>{c.name}</span>
+            <Dropdown label={c.name} value={mine?.options[c.id] ?? c.initial} options={c.values} change={id => edit(f => (f.options[c.id] = id))} />
+          </div>
+        {/each}
+      </div>
+    {:else}
     {#each face.choices ?? [] as c (c.id)}<div class="group"><span class="label">{c.name}</span><div class="chips">{#each c.values as value (value.id)}<button aria-pressed={(mine?.options[c.id] ?? c.initial) === value.id} onclick={() => edit((f) => (f.options[c.id] = value.id))}>{value.name}</button>{/each}</div></div>{/each}
+    {/if}
   {:else if page === "weather"}
     <div class="section"><div class="item"><span>Town</span><span class="value">{prefs.place?.name ?? "Not chosen"}</span></div></div>
     <form class="row" onsubmit={(e) => { e.preventDefault(); void search(); }}><input type="text" placeholder="Type your town" bind:value={town} /><button class="plain">Find</button></form>
