@@ -44,8 +44,8 @@
   let widgets = $derived<WidgetId[]>(session.active && !prefs.widgets.includes("start") ? ["start", ...prefs.widgets] : prefs.widgets);
   const START = { walk: "Start walk", run: "Start run", workout: "Start workout" };
   function start() {
+    // Our own timer. We do not open Peloton: you walk and watch what you like.
     startSession();
-    native.openApp("com.peloton.activity");
   }
 
   // Idle: after a while with no touch, the chosen face takes over. Never behind a video or app.
@@ -125,7 +125,7 @@
         {:else}
           <button class="tile on" onclick={start}>
             <Icon name="play" />
-            <span class="tile-label"><span class="tile-name">{START[prefs.mode]}</span><span class="tile-state">Opens Peloton</span></span>
+            <span class="tile-label"><span class="tile-name">{START[prefs.mode]}</span><span class="tile-state">Starts the timer</span></span>
           </button>
         {/if}
       {:else if id === "heart"}
