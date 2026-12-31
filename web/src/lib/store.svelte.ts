@@ -2,6 +2,7 @@
 import type { Mode, Workout } from "./activity";
 import { clockStyle } from "./format";
 import { isTread, native } from "./native";
+import { demo, keepPeople, keyFor, people, type Person } from "./people.svelte";
 import { patternById, tintById } from "./wallpapers";
 
 export const WIDGETS = [
@@ -39,22 +40,22 @@ const initial = {
 
 function load(): typeof initial {
   try {
-    const kept = JSON.parse(localStorage.getItem("dash") ?? "{}");
+    const kept = JSON.parse(localStorage.getItem(keyFor("dash")) ?? "{}");
     // Version 0.2 had a timer and no goals.
     if (kept.widgets?.includes("timer")) kept.widgets = kept.widgets.flatMap((w: string) => (w === "timer" ? ["goal", "streak"] : [w]));
-    return { ...initial, ...kept };
-  } catch { return initial; }
+    return { ...structuredClone(initial), ...kept };
+  } catch { return structuredClone(initial); }
 }
 export const prefs = $state(load());
 export function save() {
   clockStyle.hour24 = prefs.clock24;
-  localStorage.setItem("dash", JSON.stringify(prefs));
+  if (!demo) localStorage.setItem(keyFor("dash"), JSON.stringify(prefs));
 }
 clockStyle.hour24 = prefs.clock24;
 
 export const look = () => ({ tint: tintById(prefs.tint), pattern: patternById(prefs.pattern) });
 
-export type Page = "look" | "widgets" | "goals" | "dock" | "standby" | "sound" | "heart" | "weather" | "about";
+export type Page = "profile" | "look" | "widgets" | "goals" | "dock" | "standby" | "sound" | "heart" | "weather" | "about";
 // The address can open the page in a given state, for checking a layout or taking its picture:
 // ?settings=look, ?apps, ?standby=flip, ?demo (sample weather).
 const query = new URLSearchParams(location.search);
@@ -66,7 +67,6 @@ const idle = { active: false, on: false, mode: prefs.mode, started: 0, saved: 0,
 function stored<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback; } catch { return fallback; }
 }
-const demo = query.has("demo");
 export const session = $state(demo ? idle : { ...idle, ...stored("session", idle) });
 const keepSession = () => { if (!demo) localStorage.setItem("session", JSON.stringify(session)); };
 export const elapsed = (now: Date) => Math.max(0, Math.floor((session.saved + (session.on ? now.getTime() - session.since : 0)) / 1000));
@@ -89,9 +89,38 @@ export function endSession(done?: Omit<Workout, "at" | "mode">) {
 }
 
 // ---- Finished workouts, oldest first, only on this tablet ----
-export const history = $state({ list: demo ? sample() : stored<Workout[]>("history", []) });
-const keepHistory = () => { if (!demo) localStorage.setItem("history", JSON.stringify(history.list)); };
+export const history = $state({ list: demo ? sample() : stored<Workout[]>(keyFor("history"), []) });
+const keepHistory = () => { if (!demo) localStorage.setItem(keyFor("history"), JSON.stringify(history.list)); };
 export function removeWorkout(at: number) { history.list = history.list.filter((w) => w.at !== at); keepHistory(); }
+
+// ---- Changing who is using the tablet. Not during a workout, which belongs to whoever began it ----
+export function switchTo(id: string) {
+  people.choosing = false;
+  if (id === people.current || session.active) return;
+  people.current = id;
+  keepPeople();
+  Object.assign(prefs, load());
+  clockStyle.hour24 = prefs.clock24;
+  history.list = demo ? [] : stored<Workout[]>(keyFor("history"), []);
+  native.heartPerson(keyFor(""));
+}
+export function addPerson(name: string, avatar?: string) {
+  if (session.active) return;
+  const person: Person = { id: `p${Date.now()}`, name, avatar };
+  // The town and the clock belong to the house, so a new person starts with them set.
+  const { place, clock24, idleSeconds, dock } = $state.snapshot(prefs);
+  people.list.push(person);
+  if (!demo) localStorage.setItem(keyFor("dash", person.id), JSON.stringify({ place, clock24, idleSeconds, dock }));
+  switchTo(person.id);
+}
+export function removePerson(id: string) {
+  if (people.list.length < 2 || session.active) return;
+  if (id === people.current) switchTo(people.list.find((p) => p.id !== id)!.id);
+  people.list = people.list.filter((p) => p.id !== id);
+  keepPeople();
+  if (!demo) for (const what of ["dash", "history"]) localStorage.removeItem(keyFor(what, id));
+}
+native.heartPerson(keyFor(""));
 
 /** Made-up workouts for screenshots. */
 function sample(): Workout[] {

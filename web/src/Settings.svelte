@@ -1,12 +1,15 @@
 <script lang="ts">
   // Settings, laid out like a tablet's: sections on the left, the chosen one on the right.
+  import { CHARACTERS } from "../../shared/characters";
+  import Avatar from "./lib/Avatar.svelte";
+  import { keepPeople, me, people } from "./lib/people.svelte";
   import AppIcon from "./lib/AppIcon.svelte";
   import { clock } from "./lib/clock.svelte";
   import Icon, { type IconName } from "./lib/Icon.svelte";
   import { bluetooth, native, type AppInfo, type Heart } from "./lib/native";
   import Sheet from "./lib/Sheet.svelte";
   import { SITES } from "./lib/sites";
-  import { findPlaces, prefs, refreshWeather, save, ui, WIDGETS, type Page, type WidgetId } from "./lib/store.svelte";
+  import { findPlaces, prefs, refreshWeather, removePerson, save, session, ui, WIDGETS, type Page, type WidgetId } from "./lib/store.svelte";
   import { PATTERNS, TINTS, tintById, tintStyle } from "./lib/wallpapers";
   import { standbyFaces } from "./standby/faces";
   import FaceView from "./standby/FaceView.svelte";
@@ -28,6 +31,7 @@
   const GLASS = ["clear", "standard", "frosted", "dark"];
   const IDLE = [[0, "Never"], [60, "1 min"], [300, "5 min"], [900, "15 min"], [1800, "30 min"]] as const;
 
+  let sure = $state(false);
   let page = $derived(ui.settings);
   function set(change: () => void) { change(); save(); }
   function toggle<T>(list: T[], item: T) { const i = list.indexOf(item); if (i < 0) list.push(item); else list.splice(i, 1); save(); }
@@ -64,13 +68,29 @@
 <Sheet title="Settings" wide onclose={() => (ui.settings = null)}>
   <div class="split">
     <aside>
+      <button class="who" class:chosen={page === "profile"} onclick={() => { sure = false; ui.settings = "profile"; }}><Avatar person={me()} size="2.75rem" /><span><b>{me().name}</b>Profile</span></button>
       {#each PAGES as p (p.id)}
         <button class:chosen={p.id === page} onclick={() => (ui.settings = p.id)}><span class="badge" style="background-color: {p.color}"><Icon name={p.icon} size="1.15rem" /></span>{p.name}</button>
       {/each}
     </aside>
     {#key page}
     <main>
-      {#if page === "look"}
+      {#if page === "profile"}
+        <div class="section">
+          <div class="item"><span>Name</span><input type="text" maxlength="20" value={me().name} onchange={(e) => { const n = e.currentTarget.value.trim(); if (n) { me().name = n; keepPeople(); } else e.currentTarget.value = me().name; }} /></div>
+          <button class="item" disabled={session.active} onclick={() => { ui.settings = null; people.choosing = true; }}><span>Switch or add a person</span><span class="value">{session.active ? "After this workout" : `${people.list.length} on this tablet`}</span></button>
+        </div>
+        <div class="group"><span class="label">Picture</span>
+          <div class="faces">
+            <button aria-label="My initial" aria-pressed={!me().avatar} onclick={() => { delete me().avatar; keepPeople(); }}><Avatar person={{ id: me().id, name: me().name }} size="4rem" /></button>
+            {#each CHARACTERS as c (c.id)}<button aria-label={c.name} aria-pressed={me().avatar === `art:${c.id}`} onclick={() => { me().avatar = `art:${c.id}`; keepPeople(); }}><Avatar person={{ id: c.id, name: c.name, avatar: `art:${c.id}` }} size="4rem" /></button>{/each}
+          </div>
+        </div>
+        {#if people.list.length > 1}
+          <div class="section"><button class="item danger" disabled={session.active} onclick={() => { if (sure) { removePerson(people.current); sure = false; } else sure = true; }}><span>{sure ? `Tap again to delete ${me().name} and every workout` : `Delete ${me().name}`}</span></button></div>
+        {/if}
+        <p>Each person has their own look, widgets, goals, streaks, workouts and heart rate band. Audible, Spotify and Peloton stay signed in to one account for everyone.</p>
+      {:else if page === "look"}
         <div class="group">
           <span class="label">Color</span>
           <div class="swatches">{#each TINTS as t (t.id)}<button class="swatch" style={tintStyle(t)} aria-label={t.name} aria-pressed={t.id === prefs.tint} onclick={() => set(() => (prefs.tint = t.id))}></button>{/each}</div>
@@ -176,6 +196,12 @@
   aside { display: flex; flex-direction: column; gap: 0.25rem; overflow-y: auto; scrollbar-width: none; }
   aside button { display: flex; align-items: center; gap: 0.8rem; min-height: 3.25rem; padding: 0 0.8rem; border-radius: 0.9rem; background: none; font-size: 1.0625rem; font-weight: 500; text-align: left; flex-shrink: 0; }
   aside .chosen { background: var(--accent); }
+  aside .who { min-height: 4rem; margin-bottom: 0.4rem; }
+  .who span:last-child { display: flex; flex-direction: column; font-size: 0.875rem; font-weight: 400; color: var(--label-2); }
+  .who b { font-size: 1.125rem; color: #fff; }
+  .faces { display: flex; flex-wrap: wrap; gap: 0.9rem; padding: 0.4rem; }
+  .faces button { padding: 0; background: none; border-radius: 50%; }
+  .faces [aria-pressed="true"] :global(.avatar) { outline: 2.5px solid #fff; outline-offset: 3px; }
   .badge { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 0.55rem; background-image: linear-gradient(rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0)); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
   main { min-width: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 1.2rem; padding: 0.3rem 0.3rem 1rem; animation: fade-in 200ms ease-out; }
   main > * { flex-shrink: 0; }

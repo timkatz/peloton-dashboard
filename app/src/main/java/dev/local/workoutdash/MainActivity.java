@@ -197,10 +197,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String heart() throws JSONException {
             return new JSONObject().put("state", heart.state).put("bpm", heart.bpm).put("name", heart.name)
                 .put("average", heart.average()).put("peak", heart.peak)
-                .put("chosen", prefs.contains("band")).put("found", new JSONObject(heart.found())).toString();
+                .put("chosen", heart.chosen()).put("found", new JSONObject(heart.found())).toString();
         }
         /** A new workout: begin the average again. */
         @JavascriptInterface public void heartReset() { heart.resetTotals(); }
+        /** Whose band to look for. */
+        @JavascriptInterface public void heartPerson(String key) { ui.post(() -> heart.person(key)); }
         @JavascriptInterface public void heartPick(String id) { ui.post(() -> heart.pick(id.isEmpty() ? null : id)); }
         @JavascriptInterface public void heartOn(boolean on) {
             ui.post(() -> {

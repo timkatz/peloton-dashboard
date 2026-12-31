@@ -2,6 +2,9 @@
   import Activity from "./Activity.svelte";
   import Finish from "./Finish.svelte";
   import { buckets, cheer, dayStreak, thisWeek, total, weekStreak } from "./lib/activity";
+  import Avatar from "./lib/Avatar.svelte";
+  import { me, people } from "./lib/people.svelte";
+  import People from "./People.svelte";
   import AppIcon from "./lib/AppIcon.svelte";
   import { clock } from "./lib/clock.svelte";
   import { dateText, timeText } from "./lib/format";
@@ -60,6 +63,7 @@
       ui.settings = null;
       ui.apps = false;
       ui.activity = false;
+      people.choosing = false;
       ui.standby = true;
     }
   }, 1000);
@@ -84,7 +88,7 @@
     <div class="time">{timeText(clock.now)}</div>
     <div class="date">
       {dateText(clock.now)}
-      {#if weather.temperature !== null}<span>{weather.temperature}° {weather.condition}</span>{/if}
+      {#if weather.temperature !== null && !prefs.widgets.includes("weather")}<span>{weather.temperature}° {weather.condition}</span>{/if}
     </div>
     {#if sound.open}
       <div class="playing glass-edge">
@@ -103,6 +107,7 @@
         <button aria-pressed={prefs.mode === "run"} disabled={session.active} onclick={() => { prefs.mode = "run"; save(); }}>Run</button>
       </div>
     {/if}
+    <button class="me" aria-label="{me().name}. Change person" disabled={session.active} onclick={() => (people.choosing = true)}><Avatar person={me()} size="3.25rem" /></button>
   </header>
 
   <section class="widgets" style="--n: {Math.min(5, widgets.length)}">
@@ -223,8 +228,9 @@
   {#if ui.activity}<Activity />{/if}
   {#if ui.finish}<Finish {pulse} />{/if}
   {#if ui.settings}<Settings {apps} {pulse} />{/if}
+  {#if people.choosing}<People />{/if}
   {#if ui.standby}
-    <div class="standby" use:hold={{ onhold: () => { ui.standby = false; ui.settings = "standby"; }, ontap: () => (ui.standby = false) }}>
+    <div class="standby" use:hold={{ onhold: () => { ui.standby = false; ui.settings = "standby"; }, ontap: () => { ui.standby = false; people.choosing = people.list.length > 1 && !session.active; } }}>
       <FaceView {face} now={clock.now} />
     </div>
   {/if}
@@ -249,6 +255,8 @@
   .what b, .what em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; font-weight: 600; }
   .what em { font-size: 0.8125rem; font-style: normal; font-weight: 400; color: var(--ink-2); }
   .key { min-width: 2.75rem; height: 2.75rem; padding: 0 0.4rem; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+  .me { align-self: center; padding: 0; background: none; border-radius: 50%; }
+  .date + .me { margin-left: auto; }
   .modes { position: relative; margin-left: auto; align-self: center; display: flex; padding: 0.25rem; border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); }
   .modes button { min-height: 2.9rem; padding: 0 1.6rem; border-radius: 999px; background: none; font-size: 1.0625rem; font-weight: 600; }
   .modes button[aria-pressed="true"] { background: var(--tile-on); color: var(--tint-ink); }

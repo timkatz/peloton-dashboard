@@ -9,6 +9,7 @@ It runs beside Peloton's own software. It never controls the belt or the resista
 | | |
 | --- | --- |
 | ![Activity](docs/screenshots/activity.jpg) | ![Goals and streaks](docs/screenshots/settings-goals.jpg) |
+| ![Who's this?](docs/screenshots/people.jpg) | ![Profile](docs/screenshots/settings-profile.jpg) |
 | ![Wallpaper and glass](docs/screenshots/settings-wallpaper.jpg) | ![Clock and screensaver](docs/screenshots/settings-standby.jpg) |
 | ![Heart rate](docs/screenshots/settings-heart.jpg) | ![Widgets](docs/screenshots/settings-widgets.jpg) |
 | ![The Landscape face](docs/screenshots/face-landscape.jpg) | ![The Analog face](docs/screenshots/face-analog.jpg) |
@@ -34,7 +35,7 @@ To find your model, on the tablet open **Settings > Device Settings > System > A
 | Installs, opens, Peloton stays the main home screen | Works |
 | Nature videos | Worked in version 0.1 |
 | Peloton's walk, speed bar, speed knob, stop button and safety key with another app in front | Worked, tested with a different launcher and an active membership |
-| Walk and run modes, goals, streaks, activity graphs | Built, not yet installed on the Tread |
+| Profiles, walk and run modes, goals, streaks, activity graphs | Built, not yet installed on the Tread |
 | Heart rate from a WHOOP band | Works |
 | An Audible book playing under a video | Works |
 | Bluetooth page, Spotify, Plex, the floating button, other heart rate bands | Built, not yet proven |
@@ -114,6 +115,12 @@ adb uninstall dev.local.workoutdash
 - **Audiobook or music under a video:** open Audible or Spotify from the dock, sign in and start playing. The panel tucks away by itself and leaves a small player; tap its cover to open the panel again. Then pick a video. Videos start muted. In Peloton, Netflix and other apps, the same controls sit under the floating **Dashboard** button.
 - **Start:** choose **Walk** or **Run** at the top right, tap **Start**, then choose Just Run in Peloton. The dashboard's timer starts when you tap.
 - **Finish:** come back to the dashboard and tap **Finish**. Fix the minutes if they are off, add the miles from Peloton's bar if you like, and save.
+
+### People
+
+Tap the picture at the top right to change person, or to add one: type a name, pick a character, done. Each person has their own look, widgets, goals, streaks, workouts and heart rate band. With two or more people, the dashboard asks who it is after the screensaver.
+
+Profiles have no passcode, and Audible, Spotify and Peloton stay signed in to one account for everyone.
 
 ### Activity, goals and streaks
 

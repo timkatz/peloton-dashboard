@@ -19,6 +19,7 @@ interface Bridge {
   heartOn(on: boolean): void;
   heartPick(id: string): void;
   heartReset(): void;
+  heartPerson(key: string): void;
 }
 
 declare global { interface Window { Native?: Bridge; dashAway?: (away: boolean) => void } }
@@ -36,6 +37,7 @@ const sample: Bridge = {
   heartOn: () => {},
   heartPick: () => {},
   heartReset: () => {},
+  heartPerson: () => {},
 };
 export const native: Bridge = window.Native ?? sample;
 export const isTread = native.machine() === "tread";

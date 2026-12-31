@@ -18,6 +18,8 @@ jobs=()
 while read -r name query; do shot "$name" "$query" & jobs+=($!); done <<'LIST'
 home x
 activity activity
+people people
+settings-profile settings=profile
 finish finish
 settings-goals settings=goals
 settings-wallpaper settings=look

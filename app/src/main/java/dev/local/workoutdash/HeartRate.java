@@ -29,6 +29,8 @@ final class HeartRate {
     /** Bands heard nearby, by address. Only touched while holding its lock. */
     private final Map<String, String> nearby = new LinkedHashMap<>();
     volatile String state = "off", name = "";
+    /** Added to every saved key. Empty for the first person. */
+    private volatile String who = "";
     volatile int bpm, peak;
     private long sum, readings;
 
@@ -44,15 +46,26 @@ final class HeartRate {
     synchronized int average() { return readings == 0 ? 0 : (int) Math.round((double) sum / readings); }
     synchronized void resetTotals() { sum = 0; readings = 0; peak = 0; }
 
-    boolean wanted() { return prefs.getBoolean("heart", false); }
+    boolean wanted() { return prefs.getBoolean("heart" + who, false); }
 
     Map<String, String> found() { synchronized (nearby) { return new LinkedHashMap<>(nearby); } }
+
+    boolean chosen() { return prefs.contains("band" + who); }
+
+    /** Each person has their own band. */
+    void person(String key) {
+        if (key.equals(who)) return;
+        stop();
+        who = key;
+        name = "";
+        start();
+    }
 
     /** Choose a band by address, or null to choose again. */
     void pick(String id) {
         SharedPreferences.Editor e = prefs.edit();
-        if (id == null) e.remove("band").remove("bandName");
-        else e.putString("band", id).putString("bandName", found().getOrDefault(id, ""));
+        if (id == null) e.remove("band" + who).remove("bandName" + who);
+        else e.putString("band" + who, id).putString("bandName" + who, found().getOrDefault(id, ""));
         e.apply();
         stop();
         start();
@@ -64,7 +77,7 @@ final class HeartRate {
     }
 
     void set(boolean on) {
-        prefs.edit().putBoolean("heart", on).apply();
+        prefs.edit().putBoolean("heart" + who, on).apply();
         stop();
         if (on) start();
     }
@@ -75,7 +88,7 @@ final class HeartRate {
         BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
         if (a == null || !a.isEnabled()) { state = "blocked"; return; }
         state = "searching";
-        name = prefs.getString("bandName", "");
+        name = prefs.getString("bandName" + who, "");
         synchronized (nearby) { nearby.clear(); }
         scanner = a.getBluetoothLeScanner();
         scanner.startScan(
@@ -112,10 +125,10 @@ final class HeartRate {
                 String n = r.getScanRecord() == null ? null : r.getScanRecord().getDeviceName();
                 if (n == null) n = r.getDevice().getName();
                 if (n == null) n = "Heart rate band";
-                String id = r.getDevice().getAddress(), mine = prefs.getString("band", null);
+                String id = r.getDevice().getAddress(), mine = prefs.getString("band" + who, null);
                 synchronized (nearby) { nearby.put(id, n); }
                 // Some bands change address for privacy, so the same name counts as the same band.
-                if (mine == null || !(mine.equals(id) || n.equals(prefs.getString("bandName", "")))) return;
+                if (mine == null || !(mine.equals(id) || n.equals(prefs.getString("bandName" + who, "")))) return;
                 stopScan();
                 name = n;
                 state = "connecting";
