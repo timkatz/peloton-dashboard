@@ -179,3 +179,9 @@ docs/     Screenshots and notes on each machine.
 ```
 
 `cd web && bun install && bun run dev` runs the demo in a browser. `?demo`, `?settings=look` and `?standby=flip` open it in a given state. `bun run check` checks types, `bun test` tests the streak and goal math, and `bin/screenshots` retakes the pictures above.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+This is a personal project. It is not made or approved by Peloton, Audible, Spotify, YouTube, Netflix, Plex, WHOOP, Garmin or Apple. Their names and logos belong to them. You put it on your own machine at your own risk, and it may affect your warranty.
