@@ -1,52 +1,48 @@
-# tread-dashboard
+# peloton-dashboard
 
-A custom dashboard app for a Peloton Tread, for walking with nature videos on
-screen and an audiobook on the phone, without needing a Peloton membership.
+A custom dashboard app for Peloton machines, starting with the Tread and then
+the Bike. Nature videos on screen, an audiobook on the phone, and no Peloton
+membership needed.
 
 Status: planning. No app code yet.
 
 ## Goals
 
-- Big buttons, easy to hit while walking
-- Nature walks: hand-picked videos, one tap each
-- Start a walk: opens Peloton's own Just Run
-- Clock, weather, walk timer
-- Reachable from the Tread itself, with no computer attached
-- Later, if possible: read speed/incline and save walks to Apple Health
+- Big buttons, easy to hit while moving
+- Nature videos: hand-picked, one tap each
+- Start a workout: opens Peloton's own free mode (Just Run on the Tread)
+- Clock, weather, workout timer
+- Reachable from the machine itself, with no computer attached
+- Later, if possible: read live stats and save workouts to Apple Health
 
 ## Safety rules
 
-- Never control the belt: no speed, incline, start or stop commands.
+- Never control the machine: no speed, incline, resistance, start or stop
+  commands.
 - Never bypass or hide Tread Lock, the safety key or the stop button.
 - Peloton's launcher stays the default home app.
 - Landscape only. A portrait launcher (Fossify) flipped the screen and the
   Tread Lock keypad stopped taking taps until it was closed.
-- After each change that runs during a walk, retest speed knob, stop button
+- Tread: after each change that runs during a walk, retest speed knob, stop button
   and safety key from the side rails.
 
-## Device facts (checked 2026-12-31)
+## Devices
 
-| | |
-|---|---|
-| Model | PLTN-TTR01 |
-| Android | 10 (API 29), security patch 2023-02-05 |
-| CPU | arm64-v8a |
-| Screen | 1920x1080 landscape, 240 dpi |
-| Free space | about 1.6 GB of 4 GB before Firefox |
-| Google Play | none found |
-| Home app | `com.peloton.launcher/.LauncherActivity` |
-| Just Run screen | `com.peloton.activity/com.onepeloton.freestyle.consolidated.activity.FreestyleWorkoutActivity` |
+One app for all machines. Anything specific to a machine goes in its own
+profile, so shared screens never assume a treadmill or a bike.
 
-With another app in front during Just Run, the walk kept going and Peloton
-showed its own speed/incline bar on top. Speed knob, stop button and safety
-key all worked. This was tested with an active membership only.
+| Machine | Status | Notes |
+|---|---|---|
+| Tread | first target | [docs/devices/tread.md](docs/devices/tread.md) |
+| Bike | next | [docs/devices/bike.md](docs/devices/bike.md) |
 
 ## Connecting
 
-USB debugging is on. WiFi adb is off after a restart; turn it back on by cable:
+Turn on USB debugging first (done on the Tread, not yet on the Bike). WiFi adb
+is off after a restart; turn it back on by cable:
 
     adb tcpip 5555
-    adb connect <tread-ip>:5555
+    adb connect <machine-ip>:5555
 
 Turn it off when finished: `adb usb`
 
@@ -55,7 +51,8 @@ Turn it off when finished: `adb usb`
 - Does Just Run work after canceling? Third-party sites say yes; not confirmed
   with Peloton.
 - Can our app open Just Run directly, or only the Peloton app?
-- Can another app read speed and incline?
+- Can another app read speed and incline (Tread) or cadence, resistance and
+  power (Bike)?
 - How does the user open the dashboard from Peloton's home screen?
 - Apple Health: WHOOP should record heart rate through its iPhone app. Untested.
 - Peloton updates may remove the app or turn off developer options.
