@@ -15,6 +15,9 @@
     "site:plex": ["#3b4046", "#17191c"],
     "site:audible": ["#ffb02e", "#f07400"],
     "site:spotify": ["#2b2b2e", "#0c0c0d"],
+    "com.peloton.activity": ["#ff4a4f", "#c9101f"],
+    "com.netflix.mediaclient": ["#26262a", "#050506"],
+    "org.mozilla.firefox": ["#4a2a8a", "#1d1145"],
     settings: ["#e3e4e9", "#9b9da6"],
     all: ["#7f8cff", "#3f3fd0"],
   };
@@ -29,6 +32,8 @@
     <linearGradient id="{uid}s" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0.2" /><stop offset="0.5" stop-color="#fff" stop-opacity="0" /></linearGradient>
     <linearGradient id="{uid}g" x2="0" y2="1"><stop stop-color="#ff5a4f" /><stop offset="1" stop-color="#e00d0d" /></linearGradient>
     <linearGradient id="{uid}m" x2="0" y2="1"><stop stop-color="#5b5d66" /><stop offset="1" stop-color="#2e2f35" /></linearGradient>
+    <linearGradient id="{uid}o" x1="0.8" x2="0.25" y2="1"><stop stop-color="#ffe226" /><stop offset="0.45" stop-color="#ff8a16" /><stop offset="1" stop-color="#f5156c" /></linearGradient>
+    <linearGradient id="{uid}w" x2="0" y2="1"><stop stop-color="#b98aff" /><stop offset="1" stop-color="#5a4be0" /></linearGradient>
     <clipPath id="{uid}c"><path d={SQUIRCLE} /></clipPath>
   </defs>
   <g clip-path="url(#{uid}c)">
@@ -53,8 +58,16 @@
       {#each DOTS as color, i (i)}<rect x={20 + (i % 3) * 22} y={20 + Math.floor(i / 3) * 22} width="16" height="16" rx="5" fill={color} />{/each}
     {:else if isTablet}
       <image href="/icon/{id}" width="100" height="100" preserveAspectRatio="xMidYMid slice" />
+    {:else if id === "com.peloton.activity"}
+      <g fill="none" stroke="#fff" stroke-width="8.500" stroke-linecap="round"><path d="M35 80L58 26" /><path d="M47 40a17 17 0 1 1 5 24" /><path d="M29 52a27 27 0 0 1 14-27" /></g>
+    {:else if id === "com.netflix.mediaclient"}
+      <path d="M32 18h12v64l-12 1.500zM56 18h12v65.500L56 82z" fill="#b00710" /><path d="M32 18h12.500L68 83.500 55.500 82z" fill="#f0131e" />
+    {:else if id === "org.mozilla.firefox"}
+      <circle cx="51" cy="53" r="25" fill="url(#{uid}w)" />
+      <path d="M50 18c5 7 15 9 21 18 3-1 4-4 4-7 7 8 9 16 9 24a34 34 0 1 1-66-10c1-6 4-11 8-15 0 4 1 6 3 8 4-4 9-5 14-4-5 3-8 6-8 10 3 3 8 2 12 4-1 6-8 6-10 11 2 9 12 13 21 9 8-4 11-13 8-21-4-9-15-14-16-27z" fill="url(#{uid}o)" />
     {:else}
-      <text x="50" y="66" text-anchor="middle" font-size="46" font-weight="700" fill="#44464f">{id.split(".").pop()?.[0]?.toUpperCase()}</text>
+      <!-- Any other app: a plain window. -->
+      <rect x="22" y="26" width="56" height="48" rx="10" fill="#7f8cff" /><path d="M22 41V36a10 10 0 0 1 10-10h36a10 10 0 0 1 10 10v5z" fill="#4b4fd6" /><g fill="#fff"><circle cx="31.500" cy="33.500" r="2.600" /><circle cx="39.500" cy="33.500" r="2.600" /></g>
     {/if}
     <rect width="100" height="100" fill="url(#{uid}s)" />
   </g>
