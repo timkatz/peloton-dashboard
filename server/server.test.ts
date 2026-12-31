@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { empty, merge, type Shared } from "../shared/sync";
+import { open } from "./db";
 
 const dir = mkdtempSync(`${process.env.TMPDIR ?? "/tmp"}/companion-`);
 const PAGE = "http://127.0.0.1:18787", TABLET = "http://127.0.0.1:18788";
@@ -54,4 +55,32 @@ test("bad input is refused and changes nothing", async () => {
   expect((await fetch(`${PAGE}/api/change`, { method: "POST", body: JSON.stringify(one) })).status).toBe(400);
   expect((await fetch(`${PAGE}/..%2f..%2fpackage.json`)).status).toBe(404);
   expect((await (await fetch(`${PAGE}/api/all`)).json()).workouts.length).toBe(1);
+});
+
+test("the database follows the same rules as merge(), in any order", () => {
+  const parts: Shared[] = [one, { ...empty(), people: [{ ...ada, name: "Newer", at: 9 }, { ...ada, id: "b", name: "Bo" }], workouts: [{ ...walk, person: "b", at: 7, miles: 1.5, bpm: 100 }, { ...walk, at: 2000 }] },
+    { ...empty(), removed: ["me:1000"] }, { ...empty(), removedPeople: ["b"] }];
+  const tidy = (s: Shared) => ({ people: [...s.people].sort((x, y) => x.id.localeCompare(y.id)), workouts: s.workouts, removed: s.removed.toSorted(), removedPeople: s.removedPeople.toSorted() });
+  for (const order of [[0, 1, 2, 3], [3, 2, 1, 0], [1, 3, 0, 2], [2, 0, 3, 1, 0]]) {
+    const db = open(":memory:");
+    let want = empty();
+    for (const i of order) { db.add(parts[i]!); want = merge(want, parts[i]!); expect(JSON.parse(JSON.stringify(tidy(db.all())))).toEqual(JSON.parse(JSON.stringify(tidy(want)))); }
+    db.close();
+  }
+});
+test("a daily copy can be restored, and only the newest are kept", () => {
+  const at = mkdtempSync(`${dir}/b-`), copies = `${at}/copies`;
+  const db = open(`${at}/live.db`);
+  db.add(one);
+  const made = db.backup(copies, 2, "2026-01-01")!;
+  expect(db.backup(copies, 2, "2026-01-01")).toBeNull();
+  db.add({ ...empty(), removed: ["me:1000"] });
+  writeFileSync(`${copies}/notes.txt`, "mine");
+  db.backup(copies, 2, "2026-01-02");
+  copyFileSync(made, `${at}/restored.db`);
+  db.backup(copies, 2, "2026-01-03");
+  expect(readdirSync(copies).sort()).toEqual(["companion-2026-01-02.db", "companion-2026-01-03.db", "notes.txt"]);
+  const back = open(`${at}/restored.db`);
+  expect(back.all().workouts).toEqual([walk]);
+  back.close(); db.close();
 });

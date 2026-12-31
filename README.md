@@ -177,6 +177,17 @@ Open `http://localhost:8794` on that computer. To connect the Peloton:
 
 **On your phone:** the page has no sign-in, so keep it on a private network. With [Tailscale](https://tailscale.com), run `docker compose --profile tailscale up -d --build`, then `docker compose logs tailscale` and open the link it shows. The page is then at `http://peloton.<your tailnet>.ts.net`. In Safari, Share > Add to Home Screen makes it look like an app.
 
+**Your data** is one SQLite file, `data/companion.db`. Once a day the companion makes a checked copy in `data-backups` and keeps the newest 30. Set `COMPANION_BACKUPS` in `.env` to a folder on another disk. To go back to a copy:
+
+```sh
+docker compose stop companion
+mkdir -p data/before-restore && mv data/companion.db* data/before-restore/
+cp data-backups/companion-2026-01-31.db data/companion.db   # the day you want
+docker compose up -d
+```
+
+A paired tablet adds back any workouts it still has.
+
 Tablets talk to the companion over plain http on your home network. The tablet port answers only to a pairing code or a paired tablet. Without the companion the dashboard works the same, and it catches up when the companion is back.
 
 ## Safety rules

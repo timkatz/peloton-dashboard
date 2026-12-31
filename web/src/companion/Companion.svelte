@@ -9,7 +9,7 @@
   import Trend from "../lib/Trend.svelte";
   import { tintById, tintStyle } from "../lib/wallpapers";
 
-  type All = Shared & { tablets: { id: string; name: string; seen: number }[]; address: string | null };
+  type All = Shared & { tablets: { id: string; name: string; seen: number }[]; address: string | null; backupTrouble: boolean };
   let all = $state<All | null>(null);
   let trouble = $state(false);
   let who = $state(localStorage.getItem("who") ?? "");
@@ -80,6 +80,7 @@
 <div class="page wp-folds" style={tintStyle(tintById("forest"))}></div>
 <main class="glass-standard">
   {#if trouble}<p class="note">Can't reach the companion right now.</p>{/if}
+  {#if all?.backupTrouble}<p class="note">The daily backup is failing. The server's log says why.</p>{/if}
   {#if all}
     <nav>
       {#each all.people as p (p.id)}<button class="who" aria-pressed={p.id === person?.id} onclick={() => choose(p.id)}><Avatar person={p} size="3.5rem" />{p.name}</button>{/each}

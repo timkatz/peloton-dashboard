@@ -1,24 +1,28 @@
 // The companion: keeps a copy of everyone's workouts and shows them on a phone or computer.
 // Two doors. PORT is the page itself, with no sign-in, so keep it on a private network.
 // TABLET_PORT is for tablets only, and answers nothing without a pairing code or a key.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
-import { empty, merge, parse, type Shared } from "../shared/sync";
+import { parse } from "../shared/sync";
+import { open } from "./db";
 
 const DATA = process.env.DATA_DIR ?? "./data";
 const WEB = resolve(process.env.WEB_DIR ?? "./dist-companion");
 const PUBLIC = resolve(import.meta.dir, "public");
-const FILE = join(DATA, "data.json");
 
-interface Tablet { id: string; name: string; hash: string; seen: number }
-interface Stored { shared: Shared; tablets: Tablet[] }
 mkdirSync(DATA, { recursive: true });
-// A file that cannot be read stops the server here, rather than being written over.
-const store: Stored = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : { shared: empty(), tablets: [] };
-function keep() {
-  writeFileSync(`${FILE}.new`, JSON.stringify(store), { mode: 0o600 });
-  renameSync(`${FILE}.new`, FILE);
+const db = open(join(DATA, "companion.db"));
+
+// One copy a day. Put BACKUP_DIR on another disk, so losing one does not lose both.
+const BACKUPS = process.env.BACKUP_DIR ?? join(DATA, "backups");
+let backupTrouble = false;
+function backup() {
+  try { const made = db.backup(BACKUPS); backupTrouble = false; if (made) console.log("backed up to", made); }
+  catch (e) { backupTrouble = true; console.error("backup failed:", e instanceof Error ? e.message : e); }
 }
+backup();
+setInterval(backup, 60 * 60_000);
+
 const hash = (key: string) => new Bun.CryptoHasher("sha256").update(key).digest("hex");
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
@@ -35,17 +39,17 @@ async function body(req: Request): Promise<Record<string, unknown>> {
 async function page(req: Request): Promise<Response> {
   const { pathname } = new URL(req.url);
   if (pathname === "/healthz") return json({ ok: true });
-  if (pathname === "/api/all") return json({ ...store.shared, tablets: store.tablets.map(({ id, name, seen }) => ({ id, name, seen })), address: process.env.TABLET_ADDRESS || null });
+  if (pathname === "/api/all") return json({ ...db.all(), tablets: db.tablets(), address: process.env.TABLET_ADDRESS || null, backupTrouble });
   if (pathname === "/api/export.csv") {
     // A name that begins like a formula must not run as one in a spreadsheet.
     const cell = (v: unknown) => `"${String(v ?? "").replace(/^([=+\-@\t])/, "'$1").replaceAll('"', '""')}"`;
-    const names = new Map(store.shared.people.map((p) => [p.id, p.name]));
-    const rows = store.shared.workouts.map((w) => [names.get(w.person) ?? w.person, new Date(w.at).toISOString(), w.mode, w.minutes, w.miles, w.bpm, w.peak].map(cell).join(","));
+    const { people, workouts } = db.all();
+    const names = new Map(people.map((p) => [p.id, p.name]));
+    const rows = workouts.map((w) => [names.get(w.person) ?? w.person, new Date(w.at).toISOString(), w.mode, w.minutes, w.miles, w.bpm, w.peak].map(cell).join(","));
     return new Response(["person,started,kind,minutes,miles,average_bpm,highest_bpm", ...rows].join("\n") + "\n", { headers: { "content-type": "text/csv", "content-disposition": 'attachment; filename="workouts.csv"' } });
   }
   if (req.method === "POST" && pathname === "/api/change") {
-    store.shared = merge(store.shared, parse(await body(req)));
-    keep();
+    db.add(parse(await body(req)));
     return json({ ok: true });
   }
   if (req.method === "POST" && pathname === "/api/code") {
@@ -55,8 +59,7 @@ async function page(req: Request): Promise<Response> {
   }
   if (req.method === "POST" && pathname === "/api/forget") {
     const { id } = await body(req);
-    store.tablets = store.tablets.filter((t) => t.id !== id);
-    keep();
+    db.forget(String(id));
     return json({ ok: true });
   }
   if (req.method !== "GET") return json({ error: "not found" }, 404);
@@ -83,18 +86,16 @@ async function tablet(req: Request): Promise<Response> {
     }
     pairing = null;
     const key = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
-    store.tablets.push({ id: crypto.randomUUID(), name: typeof name === "string" ? name.slice(0, 40) : "Tablet", hash: hash(key), seen: Date.now() });
-    keep();
+    db.addTablet(typeof name === "string" ? name.slice(0, 40) : "Tablet", hash(key));
     return json({ key });
   }
   if (pathname === "/sync") {
     const key = req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
-    const from = key && store.tablets.find((t) => t.hash === hash(key));
+    const from = key && db.tabletFor(hash(key));
     if (!from) return json({ error: "not paired" }, 401);
-    store.shared = merge(store.shared, parse(await body(req)));
-    from.seen = Date.now();
-    keep();
-    return json(store.shared);
+    db.add(parse(await body(req)));
+    db.saw(from.id);
+    return json(db.all());
   }
   return json({ error: "not found" }, 404);
 }

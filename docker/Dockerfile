@@ -12,6 +12,6 @@ WORKDIR /app
 COPY server server
 COPY shared shared
 COPY --from=web /app/dist-companion dist-companion
-ENV DATA_DIR=/data WEB_DIR=/app/dist-companion PORT=8787 TABLET_PORT=8788
+ENV DATA_DIR=/data BACKUP_DIR=/backups WEB_DIR=/app/dist-companion PORT=8787 TABLET_PORT=8788
 EXPOSE 8787 8788
 CMD ["bun", "server/index.ts"]

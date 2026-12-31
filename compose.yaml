@@ -19,6 +19,8 @@ services:
       - "${PAGE_LISTEN:-127.0.0.1:8794}:8787"
     volumes:
       - ${COMPANION_DATA:-./data}:/data
+      # A copy a day, 30 kept. Best on another disk.
+      - ${COMPANION_BACKUPS:-./data-backups}:/backups
     healthcheck:
       test: ["CMD", "bun", "-e", "process.exit((await fetch('http://127.0.0.1:8787/healthz')).ok ? 0 : 1)"]
       interval: 30s
