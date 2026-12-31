@@ -21,6 +21,8 @@ const post = (url: string, key: string, body: unknown) => new Promise<{ status: 
 // What each person looked like when last in step, to notice a change and when it happened.
 type Seen = Record<string, { sig: string; at: number }>;
 const sigOf = (p: Omit<SyncPerson, "at">) => JSON.stringify([p.name, p.avatar ?? "", p.photo ?? "", p.goal, p.streak]);
+/** The same, as written before photos. Without this, updating the app looks like everyone changed, and wipes newer photos. */
+const sigBeforePhotos = (p: Omit<SyncPerson, "at">) => JSON.stringify([p.name, p.avatar ?? "", p.goal, p.streak]);
 function person(p: { id: string; name: string; avatar?: string; photo?: string }): Omit<SyncPerson, "at"> {
   const own = p.id === people.current ? prefs : stored<Partial<typeof prefs>>(keyFor("dash", p.id), {});
   return { id: p.id, name: p.name, avatar: p.avatar, photo: p.photo, goal: own.goal ?? 150, streak: own.streak ?? "days" };
@@ -53,8 +55,10 @@ function mine(): Shared {
   const out = empty();
   for (const p of people.list) {
     const now = person(p), sig = sigOf(now), had = seen[p.id];
+    // A photo saved elsewhere may carry the time we already know, from when we could not read photos: ask for it again.
+    if (had && !now.photo && had.sig === sigBeforePhotos(now)) { seen[p.id] = { sig, at: had.at - 1 }; }
     // Someone still called "Me" was never set up, so whatever the companion knows is better.
-    if (!had || had.sig !== sig) seen[p.id] = { sig, at: !had && p.name === "Me" ? 0 : Date.now() };
+    else if (!had || had.sig !== sig) seen[p.id] = { sig, at: !had && p.name === "Me" ? 0 : Date.now() };
     out.people.push({ ...now, at: seen[p.id]!.at });
     out.workouts.push(...workoutsOf(p.id).map((w) => ({ ...w, person: p.id })));
   }
