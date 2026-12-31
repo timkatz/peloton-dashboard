@@ -4,21 +4,26 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -108,10 +113,7 @@ public class MainActivity extends Activity {
     private WebResourceResponse bundled(String path) {
         try {
             if (path.startsWith("/icon/")) {
-                Drawable d = getPackageManager().getApplicationIcon(path.substring(6));
-                Bitmap b = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888);
-                d.setBounds(0, 0, 192, 192);
-                d.draw(new Canvas(b));
+                Bitmap b = icon(path.substring(6));
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 b.compress(Bitmap.CompressFormat.PNG, 100, out);
                 return new WebResourceResponse("image/png", null, new ByteArrayInputStream(out.toByteArray()));
@@ -122,6 +124,33 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", null, new ByteArrayInputStream(new byte[0]));
         }
+    }
+
+    /** An app's sharpest icon, filling the whole square so the page can round it. */
+    private Bitmap icon(String id) throws PackageManager.NameNotFoundException {
+        int size = 384;
+        PackageManager pm = getPackageManager();
+        ApplicationInfo info = pm.getApplicationInfo(id, 0);
+        Drawable d = null;
+        try {
+            if (info.icon != 0) d = pm.getResourcesForApplication(info).getDrawableForDensity(info.icon, DisplayMetrics.DENSITY_XXXHIGH, null);
+        } catch (Resources.NotFoundException ignored) { }
+        if (d == null) d = pm.getApplicationIcon(info);
+        Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        if (Build.VERSION.SDK_INT >= 26 && d instanceof AdaptiveIconDrawable) {
+            // The middle two thirds are what a launcher shows. Skip Android's own mask.
+            AdaptiveIconDrawable a = (AdaptiveIconDrawable) d;
+            for (Drawable layer : new Drawable[] { a.getBackground(), a.getForeground() }) {
+                if (layer == null) continue;
+                layer.setBounds(-size / 4, -size / 4, size + size / 4, size + size / 4);
+                layer.draw(c);
+            }
+        } else {
+            d.setBounds(0, 0, size, size);
+            d.draw(c);
+        }
+        return b;
     }
 
     private void away(boolean away) {

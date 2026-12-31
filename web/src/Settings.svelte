@@ -16,14 +16,14 @@
 
   const PAGES: { id: Page; name: string; icon: IconName; color: string }[] = [
     { id: "look", name: "Wallpaper & Glass", icon: "sparkle", color: "#5e5ce6" },
-    { id: "widgets", name: "Widgets", icon: "list", color: "#0a84ff" },
-    { id: "goals", name: "Goals & Streaks", icon: "up", color: "#ff375f" },
-    { id: "dock", name: "Dock & Apps", icon: "tv", color: "#30a46c" },
-    { id: "standby", name: "Clock & Screensaver", icon: "clock", color: "#ff9f0a" },
-    { id: "sound", name: "Bluetooth", icon: "bolt", color: "#0a84ff" },
-    { id: "heart", name: "Heart Rate", icon: "power", color: "#ff375f" },
+    { id: "widgets", name: "Widgets", icon: "grid", color: "#0a84ff" },
+    { id: "goals", name: "Goals & Streaks", icon: "flame", color: "#ff6a1f" },
+    { id: "dock", name: "Dock & Apps", icon: "dock", color: "#30a46c" },
+    { id: "standby", name: "Clock & Screensaver", icon: "clock", color: "#1c1c1e" },
+    { id: "sound", name: "Bluetooth", icon: "bluetooth", color: "#0a84ff" },
+    { id: "heart", name: "Heart Rate", icon: "heart", color: "#ff375f" },
     { id: "weather", name: "Weather", icon: "sun", color: "#40a8e0" },
-    { id: "about", name: "Tablet", icon: "remote", color: "#8e8e93" },
+    { id: "about", name: "Tablet", icon: "tablet", color: "#8e8e93" },
   ];
   const GLASS = ["clear", "standard", "frosted", "dark"];
   const IDLE = [[0, "Never"], [60, "1 min"], [300, "5 min"], [900, "15 min"], [1800, "30 min"]] as const;
@@ -65,7 +65,7 @@
   <div class="split">
     <aside>
       {#each PAGES as p (p.id)}
-        <button class:chosen={p.id === page} onclick={() => (ui.settings = p.id)}><span class="badge" style="background: {p.color}"><Icon name={p.icon} size="1.15rem" /></span>{p.name}</button>
+        <button class:chosen={p.id === page} onclick={() => (ui.settings = p.id)}><span class="badge" style="background-color: {p.color}"><Icon name={p.icon} size="1.15rem" /></span>{p.name}</button>
       {/each}
     </aside>
     {#key page}
@@ -176,7 +176,7 @@
   aside { display: flex; flex-direction: column; gap: 0.25rem; overflow-y: auto; scrollbar-width: none; }
   aside button { display: flex; align-items: center; gap: 0.8rem; min-height: 3.25rem; padding: 0 0.8rem; border-radius: 0.9rem; background: none; font-size: 1.0625rem; font-weight: 500; text-align: left; flex-shrink: 0; }
   aside .chosen { background: var(--accent); }
-  .badge { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 0.5rem; }
+  .badge { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 0.55rem; background-image: linear-gradient(rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0)); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
   main { min-width: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 1.2rem; padding: 0.3rem 0.3rem 1rem; animation: fade-in 200ms ease-out; }
   main > * { flex-shrink: 0; }
   .section { flex-shrink: 0; overflow: hidden; border-radius: 1rem; background: rgba(120, 120, 128, 0.14); }

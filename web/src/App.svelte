@@ -128,7 +128,7 @@
             <span class="number">{pulse.bpm}<small>BPM</small></span>
             <span class="beat" style="animation-duration: {60 / pulse.bpm}s"><svg viewBox="0 0 24 24" width="1.5rem" height="1.5rem" fill="#ff375f"><path d="M12 21S3 15.2 3 8.9A4.9 4.9 0 0 1 12 6.200 4.900 4.900 0 0 1 21 8.900C21 15.200 12 21 12 21z" /></svg></span>
           {:else}
-            <svg viewBox="0 0 24 24" width="2.300rem" height="2.300rem" fill="currentColor"><path d="M12 21S3 15.200 3 8.900A4.900 4.900 0 0 1 12 6.200 4.900 4.900 0 0 1 21 8.900C21 15.200 12 21 12 21z" /></svg>
+            <Icon name="heart" />
             <span class="tile-label"><span class="tile-name">Heart rate</span><span class="tile-state">{pulse.state === "searching" && !pulse.chosen ? "Tap to pick your band" : HEART_WORDS[pulse.state]}</span></span>
           {/if}
         </button>
