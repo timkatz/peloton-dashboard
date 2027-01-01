@@ -10,6 +10,16 @@
   let { id, size = "4rem" }: { id: string; size?: string } = $props();
   const uid = `i${count++}`;
   const brand = $derived(brandFor(id));
+  // The companion only receives package IDs and names. Use distinct local
+  // glyphs for system utilities without uploading tablet artwork.
+  const utilities: Record<string, [string, string]> = {
+    "com.android.gallery3d": ["#2678ae","M14 73 37 42 55 63 68 50 86 73Z M68 24a9 9 0 1 0 .1 0"],
+    "com.android.soundrecorder": ["#c73b52","M18 45v10 M31 32v36 M44 18v64 M57 35v30 M70 25v50 M83 43v14"],
+    "org.codeaurora.snapcam": ["#45566e","M16 34h17l6-10h22l6 10h17v42H16Z M65 54a15 15 0 1 0-30 0 15 15 0 1 0 30 0"],
+    "com.qualcomm.qti.sva": ["#6854c6","M39 28a11 11 0 0 1 22 0v18a11 11 0 0 1-22 0Z M26 45a24 24 0 0 0 48 0 M50 69v12 M39 81h22"],
+    "com.qualcomm.wfd.client": ["#007c79","M17 39V24H83V73H60 M16 51a29 29 0 0 1 29 29 M16 65a15 15 0 0 1 15 15 M16 79h1"],
+  };
+  const utility = $derived(!isTablet ? utilities[id] : undefined);
   const FILLS: Record<string, [string, string]> = {
     settings: ["#e3e4e9", "#9b9da6"],
     all: ["#7f8cff", "#3f3fd0"],
@@ -32,7 +42,10 @@
       <image href={artwork.firefox} x="7" y="7" width="86" height="86" />
     {:else if brand}
       <image href={artwork[brand]} width="100" height="100" />
-    {:else if id === "settings"}
+    {:else if utility}
+      <rect width="100" height="100" fill={utility[0]} />
+      <path d={utility[1]} fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="6" />
+    {:else if id === "settings" || (!isTablet && id === "com.android.settings")}
       <path fill="url(#{uid}m)" fill-rule="evenodd" d="M81.37 47.17L85.93 47.77L85.93 52.23L81.37 52.83L81.04 55.39L85.28 57.15L84.13 61.45L79.57 60.85L78.58 63.24L82.23 66.03L80.00 69.90L75.76 68.14L74.18 70.18L76.98 73.83L73.83 76.98L70.18 74.18L68.14 75.76L69.90 80.00L66.03 82.23L63.24 78.58L60.85 79.57L61.45 84.13L57.15 85.28L55.39 81.04L52.83 81.37L52.23 85.93L47.77 85.93L47.17 81.37L44.61 81.04L42.85 85.28L38.55 84.13L39.15 79.57L36.76 78.58L33.97 82.23L30.10 80.00L31.86 75.76L29.82 74.18L26.17 76.98L23.02 73.83L25.82 70.18L24.24 68.14L20.00 69.90L17.77 66.03L21.42 63.24L20.43 60.85L15.87 61.45L14.72 57.15L18.96 55.39L18.63 52.83L14.07 52.23L14.07 47.77L18.63 47.17L18.96 44.61L14.72 42.85L15.87 38.55L20.43 39.15L21.42 36.76L17.77 33.97L20.00 30.10L24.24 31.86L25.82 29.82L23.02 26.17L26.17 23.02L29.82 25.82L31.86 24.24L30.10 20.00L33.97 17.77L36.76 21.42L39.15 20.43L38.55 15.87L42.85 14.72L44.61 18.96L47.17 18.63L47.77 14.07L52.23 14.07L52.83 18.63L55.39 18.96L57.15 14.72L61.45 15.87L60.85 20.43L63.24 21.42L66.03 17.77L69.90 20.00L68.14 24.24L70.18 25.82L73.83 23.02L76.98 26.17L74.18 29.82L75.76 31.86L80.00 30.10L82.23 33.97L78.58 36.76L79.57 39.15L84.13 38.55L85.28 42.85L81.04 44.61ZM24 50a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z" />
       <g stroke="url(#{uid}m)" stroke-width="5" fill="none"><circle cx="50" cy="50" r="7.500" /><path d="M50.00 41.00L50.00 23.00" stroke="#43454d" /><path d="M57.79 54.50L73.38 63.50" stroke="#43454d" /><path d="M42.21 54.50L26.62 63.50" stroke="#43454d" /></g>
     {:else if id === "all"}

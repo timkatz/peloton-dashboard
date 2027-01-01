@@ -112,6 +112,8 @@ adb uninstall dev.local.workoutdash
 
 ## Everyday use
 
+- **Home screen** shows your timer, progress and labeled app shortcuts. Choose **Alpine dawn** in Wallpaper & Glass for the new background. Existing wallpaper choices stay intact.
+- **Scenic routes** opens all five video collections. Search across them by title or resume your last video.
 - **Come back from any app:** tap the floating **Stride** button on the left edge. Drag it up or down to move it.
 - **Leave a video or website:** tap **Close**. Over a video the buttons fade after a few seconds; tap anywhere to bring them back.
 - **Audiobook or music under a video:** open Audible or Spotify from the dock, sign in and start playing. The panel tucks away by itself and leaves a small player; tap its cover to open the panel again. Then pick a video. Videos start muted. In Peloton, Netflix and other apps, the same controls sit under the floating **Stride** button.
@@ -429,7 +431,7 @@ Tablets talk to the companion over plain http on your home network. The tablet p
 | --- | --- |
 | ![App icons and sign-in options](docs/screenshots/dock-apps.png) | ![Pairing the keyboard for one field](docs/screenshots/companion-keyboard.png) |
 
-Open **Settings → Dock & Apps** in the private HTTPS companion and choose
+Open **Apps & sign-in** (also under **Settings → Dock & Apps**) in the private HTTPS companion and choose
 **Sign in** beside a service. Check the label under its name. A website
 and an installed app can have separate sessions. Other Stride profiles
 on the same tablet can use a website after you sign in.

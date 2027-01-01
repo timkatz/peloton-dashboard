@@ -63,8 +63,12 @@ async function test() {
     await tablet.waitForFunction(() => window.pairCode?.length === 10);
     await page.goto(companion);
     const click = name => page.getByRole("button", {name, exact:true}).click();
-    await click("Settings");
-    await click("Dock & Apps");
+    await click("Apps & sign-in");
+    await page.locator(".dockrow").first().waitFor();
+    await page.goto(companion + "/#apps");
+    await page.reload();
+    await page.goto(companion + "/#apps");
+    await page.locator(".dockrow").first().waitFor();
     const rows = page.locator(".dockrow");
     assert.equal(await rows.count(), 7);
     const icons = await rows.locator("svg.icon image").evaluateAll(els => els.map(el => el.href.baseVal));

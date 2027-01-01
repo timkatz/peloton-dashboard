@@ -29,6 +29,8 @@
     if (sharing.joining && ui.settings !== "companion") endView();
     if (sharing.active && !visibleDashboard()) endView();
   });
+  let explore = $state(false);
+  let librarySearch = $state("");
   let details = $state(false);
   let bar = $state(false);
   function toggleBar() {
@@ -64,6 +66,8 @@
   let words = $derived(cheer(history.list, today, prefs.goal));
   // A workout under way always shows, even when its widget was turned off.
   let widgets = $derived<WidgetId[]>(session.active && !prefs.widgets.includes("start") ? ["start", ...prefs.widgets] : prefs.widgets);
+  let weekly = $derived(thisWeek(history.list, today));
+  let cards = $derived(widgets.filter(id => id !== "heart" && id !== "weather"));
   const START = { walk: "Start walk", run: "Start run", workout: "Start workout" };
   let liveStart = $derived(!demo && isTread && !!native.startLiveMetrics && !sharing.active &&
     !sharing.joining && !ui.away && (prefs.mode === "walk" || prefs.mode === "run"));
@@ -93,6 +97,7 @@
     sound = audio();
     if (!session.active && prefs.idleSeconds && !ui.standby && !ui.finish && Date.now() - touched > prefs.idleSeconds * 1000) {
       ui.settings = null;
+      explore = false;
       ui.apps = false;
       ui.activity = false;
       people.choosing = false;
@@ -117,7 +122,7 @@
 
 <div class="screen wp-{current.pattern} glass-{prefs.glass}" style={tintStyle(current.tint)}>
   <header>
-    <div class="time">{timeText(clock.now)}</div>
+    <div class="clock-block"><div class="time">{timeText(clock.now)}</div>
     {#if sharing.active}
       <button class={["sharing", { above: details && session.active }]} onclick={() => endView()}>
         <i></i> {sharing.remaining}s <b>Stop sharing</b>
@@ -128,6 +133,18 @@
         {#if weather.temperature !== null && !prefs.widgets.includes("weather")}<span>{weather.temperature}° {weather.condition}</span>{/if}
       </div>
     {/if}
+    </div>
+    <div class="status">
+      {#if widgets.includes("weather")}
+        <button class="chip glass-edge" onclick={() => ui.settings = "weather"}><Icon name="sun" size="1.35rem" />{weather.temperature !== null ? weather.temperature + "° " + weather.condition : "Weather"}</button>
+      {/if}
+      {#if widgets.includes("heart")}
+        <button class="chip glass-edge" onclick={() => ui.settings = "heart"}>
+          <span class="pulse"><Icon name="heart" size="1.32rem" /></span>
+          {pulse.state === "live" && pulse.bpm ? pulse.bpm + " bpm" : pulse.state === "off" ? "Heart rate" : HEART_WORDS[pulse.state]}
+        </button>
+      {/if}
+    </div>
     {#if sound.open}
       <div class="playing glass-edge">
         <button class="what" aria-label="Open {sound.app}" onclick={() => native.audioDo("open")}>
@@ -148,8 +165,8 @@
     <button class="me" aria-label="{me().name}. Change person" disabled={session.active} onclick={() => (people.choosing = true)}><Avatar person={me()} size="3.25rem" /></button>
   </header>
 
-  <section class="widgets" style="--n: {Math.min(5, widgets.length)}">
-    {#each widgets as id (id)}
+  <section class="widgets" aria-label="Workout shortcuts">
+    {#each cards as id (id)}
       {#if id === "start"}
         {#if session.active}
           <div class="tile on timer">
@@ -171,45 +188,32 @@
             </span>
           </div>
         {:else}
-          {#if !demo && isTread && native.recordAutomatic}
-            <div class="tile on split-start">
-              <button onclick={() => start()}><Icon name="play" size="1.6rem" />
-                <span class="tile-label"><span class="tile-name">{START[prefs.mode]}</span><span class="tile-state">{liveStart ? "Timer + live metrics" : "Starts the timer"}</span></span>
-              </button>
-              <div class="start-options">
-                {#if liveStart}<button onclick={() => start(false, true)}>Timer only</button>{/if}
-                <button onclick={() => start(true)}>Auto record</button>
-              </div>
+          <div class="tile feature">
+            <h2>{prefs.mode === "run" ? "Free run" : prefs.mode === "walk" ? "Free walk" : "Workout"}</h2>
+            <span class="sub">{weekly.length} {weekly.length === 1 ? "workout" : "workouts"} this week · {total(weekly, "miles").toFixed(1)} mi</span>
+            <div class="actions">
+              <button class="go" onclick={() => start()}><Icon name="play" size="1.12rem" />{START[prefs.mode]}</button>
+              {#if !demo && isTread && native.recordAutomatic}
+                <button class="auto" onclick={() => start(true)}>Auto record</button>
+              {/if}
             </div>
-          {:else}
-          <button class="tile on" onclick={() => start()}>
-            <Icon name="play" />
-            <span class="tile-label"><span class="tile-name">{START[prefs.mode]}</span><span class="tile-state">{liveStart ? "Timer + live metrics" : "Starts the timer"}</span></span>
-          </button>
-          {/if}
+            <div class="hint"><span>{liveStart ? "Timer + live metrics" : "Starts the timer"}</span>
+              {#if liveStart}<button onclick={() => start(false, true)}>Timer only</button>{/if}
+            </div>
+          </div>
         {/if}
-      {:else if id === "heart"}
-        <button class="tile" onclick={() => (ui.settings = "heart")}>
-          {#if pulse.state === "live" && pulse.bpm}
-            <span class="number">{pulse.bpm}<small>BPM</small></span>
-            <span class="beat" style="animation-duration: {60 / pulse.bpm}s"><svg viewBox="0 0 24 24" width="1.5rem" height="1.5rem" fill="#ff375f"><path d="M12 21S3 15.2 3 8.9A4.9 4.9 0 0 1 12 6.200 4.900 4.900 0 0 1 21 8.900C21 15.200 12 21 12 21z" /></svg></span>
-          {:else}
-            <Icon name="heart" />
-            <span class="tile-label"><span class="tile-name">Heart rate</span><span class="tile-state">{pulse.state === "searching" && !pulse.chosen ? "Tap to pick your band" : HEART_WORDS[pulse.state]}</span></span>
-          {/if}
-        </button>
       {:else if id === "goal"}
-        <button class="tile side" onclick={() => (ui.activity = true)}>
-          <svg class="ring" viewBox="-50 -50 100 100" fill="none" stroke-width="13" stroke-linecap="round" transform="rotate(-90)">
-            <circle r="42" stroke="rgba(255,255,255,0.22)" />{#if done}<circle r="42" stroke="#a6ff3d" pathLength="100" stroke-dasharray="{Math.min(100, (done / prefs.goal) * 100)} 200" />{/if}
-          </svg>
-          <span class="tile-label"><span class="number mid"><Count value={done} /></span><span class="tile-state">of {prefs.goal} min</span></span>
+        <button class="tile progress-card" onclick={() => ui.activity = true}>
+          <span class="heading">Weekly goal <span>↗</span></span>
+          <span class="progress-total"><strong><Count value={done} /></strong> / {prefs.goal} min</span>
+          <span class="meter"><i style:width={Math.min(100, done * 100 / prefs.goal) + "%"}></i></span>
+          <span class="sub">{done >= prefs.goal ? "Goal reached" : (prefs.goal - done) + " min to go"}</span>
         </button>
       {:else if id === "streak"}
-        <button class="tile" onclick={() => (ui.activity = true)}>
-          <span class="number"><Count value={streak} /><small>{prefs.streak === "days" ? (streak === 1 ? "DAY" : "DAYS") : streak === 1 ? "WEEK" : "WEEKS"}</small></span>
-          <span class="dots">{#each week as b (b.from.getTime())}<i class:did={b.count > 0}></i>{/each}</span>
-          <span class="tile-state">Streak</span>
+        <button class="tile streak" onclick={() => ui.activity = true}>
+          <span class="heading">Streak <span class="fire"><Icon name="flame" size="1.55rem" /></span></span>
+          <span class="progress-total"><strong>{streak}</strong> {prefs.streak === "days" ? (streak === 1 ? "day" : "days") : streak === 1 ? "week" : "weeks"}</span>
+          <span class="weekdots">{#each week as b (b.from.getTime())}<span><i class={{did:b.count > 0}}></i>{b.from.toLocaleDateString(undefined,{weekday:"narrow"})}</span>{/each}</span>
         </button>
       {:else if id === "trend"}
         <button class="tile" aria-label="Minutes each day this week" onclick={() => (ui.activity = true)}>
@@ -217,15 +221,6 @@
         </button>
       {:else if id === "cheer"}
         <button class="tile" onclick={() => (ui.activity = true)}><span class="tile-label"><span class="tile-name big">{words.title}</span><span class="tile-state">{words.text}</span></span></button>
-      {:else if id === "weather"}
-        <button class="tile" onclick={() => (ui.settings = "weather")}>
-          {#if weather.temperature !== null}
-            <span class="number">{weather.temperature}°</span>
-            <span class="tile-label"><span class="tile-name">{weather.condition}</span><span class="tile-state">{prefs.place?.name}</span></span>
-          {:else}
-            <Icon name="sun" /><span class="tile-label"><span class="tile-name">Weather</span><span class="tile-state">Tap to choose your town</span></span>
-          {/if}
-        </button>
       {:else if id === "analog"}
         {@const m = clock.now.getMinutes() + clock.now.getSeconds() / 60}
         <button class="tile" aria-label="Clock faces" onclick={() => (ui.settings = "standby")}>
@@ -244,12 +239,28 @@
         </div>
       {/if}
     {/each}
+    <button class="tile trails" onclick={() => { librarySearch = ""; explore = true; }}>
+      <span class="heading">Scenic routes <span>↗</span></span>
+      <span class="sub">{GROUPS.reduce((n,g) => n + g.videos.length, 0)} videos · {GROUPS.length} collections</span>
+      <svg viewBox="0 0 320 110" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="#8adcca" d="M0 88 64 34 112 75 198 3 224 25 245 19 320 83V110H0Z"/>
+        <path fill="#e9fff6" d="m157 37 41-34 26 22 21-6 20 17-21-7-16 10-20-14-9 12-12-13Z"/>
+        <path fill="#279c8b" d="M0 46 67 86 124 59 171 82 252 44 320 75V110H0Z"/>
+        <path fill="#0c5959" d="M0 70 45 94 78 83 126 98 195 67 225 78 320 46V110H0Z"/>
+        <path stroke="#ffe39b" stroke-linecap="round" fill="none" stroke-dasharray="2 8" stroke-width="4" d="M12 90 Q61 60 103 81T185 67T250 56L301 32"/>
+        <circle cx="301" cy="32" r="6" fill="#ffe39b" />
+      </svg>
+    </button>
   </section>
 
-  <section class="library">
+  {#if explore}
+  <section class="library" aria-label="Scenic routes">
+    <div class="library-head"><h2>Scenic routes</h2>
+      <input type="search" aria-label="Search all routes" placeholder="Find a route" bind:value={librarySearch} />
+      <button class="pill" onclick={() => explore = false}>Close</button></div>
     <nav>
       {#each GROUPS as g, i (g.name)}
-        <button class={["pill", { chosen: g === group }]} aria-pressed={g === group} onclick={() => { prefs.groups[prefs.mode] = i; save(); }}>{g.name}</button>
+        <button class={["pill", { chosen: !librarySearch && g === group }]} aria-pressed={!librarySearch && g === group} onclick={() => { librarySearch = ""; prefs.groups[prefs.mode] = i; save(); }}>{g.name}</button>
       {/each}
       {#if prefs.last}
         {@const last = prefs.last}
@@ -258,23 +269,25 @@
     </nav>
     {#key group}
       <div class="row">
-        {#each group.videos as v (v.id)}
+        {#each (librarySearch.trim() ? GROUPS.flatMap(g => g.videos).filter(v => v.title.toLowerCase().includes(librarySearch.trim().toLowerCase())) : group.videos) as v (v.id)}
           <button class="card glass-edge" onclick={() => play(v)}>
             <span class="poster" aria-hidden="true"><Icon name="play" size="1.6rem" /></span>
             <img src={picture(v)} alt="" loading="lazy" onerror={event => (event.currentTarget.hidden = true)} />
             <span class="caption"><b>{v.title}</b>{v.length}</span>
           </button>
-        {/each}
+        {:else}<p>No routes match that search.</p>{/each}
       </div>
     {/key}
   </section>
+  {/if}
 
   <footer>
     <div class="dock glass-edge">
-      {#each docked as id (id)}<button aria-label={nameOf(id)} onclick={() => open(id)}><AppIcon {id} /></button>{/each}
+      {#each docked as id (id)}<button aria-label={nameOf(id)} onclick={() => open(id)}><AppIcon {id} /><span>{nameOf(id)}</span></button>{/each}
       <i></i>
-      <button aria-label="All apps" onclick={() => (ui.apps = true)}><AppIcon id="all" /></button>
-      <button aria-label="Settings" onclick={() => (ui.settings = "look")}><AppIcon id="settings" /></button>
+      <button aria-label="Activity" onclick={() => ui.activity = true}><span class="activity-icon"><Icon name="calendar" size="2rem" /></span><span>Activity</span></button>
+      <button aria-label="All apps" onclick={() => (ui.apps = true)}><AppIcon id="all" /><span>All apps</span></button>
+      <button aria-label="Settings" onclick={() => (ui.settings = "look")}><AppIcon id="settings" /><span>Settings</span></button>
     </div>
   </footer>
 
@@ -305,20 +318,8 @@
   .sharing { align-self: center; white-space: nowrap; padding: .8rem 1.15rem; border-radius: 2rem; display: flex; align-items: center; gap: .65rem; background: #451223; border: 1px solid #ff8a98; font-variant-numeric: tabular-nums; box-shadow: 0 .3rem 1rem #0005; }
   .sharing.above { position: absolute; z-index: 8; top: 1.5rem; left: 50%; transform: translateX(-50%); }
   .sharing i { width: .7rem; height: .7rem; border-radius: 50%; background: #ff7082; }
-  .screen::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#080d215e, #080d2115); }
-  .screen { isolation: isolate; position: relative; box-sizing: border-box; height: 100%; padding: 1.5rem 2rem 1rem; display: flex; flex-direction: column; gap: 1.1rem; overflow: hidden; }
-  header { display: flex; align-items: baseline; gap: 1.4rem; }
-  .time { font-size: 5rem; line-height: 0.95; font-weight: 300; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-  .date { white-space: nowrap; display: flex; gap: 1.2rem; font-size: 1.35rem; font-weight: 500; color: var(--ink-2); }
-  .widgets { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--n) - 1) * 1rem) / var(--n)); gap: 1rem; height: 9.75rem; flex-shrink: 0; margin: 0 -2rem -1.5rem; padding: 0 2rem 1.5rem; overflow-x: auto; scrollbar-width: none; }
   .widgets:empty { display: none; }
   .timer { gap: 0.35rem; padding: 0.45rem; }
-  .split-start { padding: 0.4rem; gap: 0; }
-  .split-start button { display: flex; align-items: center; justify-content: center; gap: 0.65rem; width: 100%; flex: 1; color: inherit; background: none; }
-  .split-start .tile-label { text-align: left; }
-  .start-options { display: flex; width: 100%; flex: 0 0 3rem; background: #1515300d; border-radius: 1.2rem; }
-  .split-start .start-options button { font-size: .94rem; font-weight: 650; line-height: 1.1; }
-  .start-options button + button { border-left: 1px solid #15153030; }
   .timer .number { font-size: 2.45rem; background: none; padding: 0; }
   .number { font-family: var(--font-rounded); font-size: 3.1rem; line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .number small { margin-left: 0.3rem; font-size: 1rem; letter-spacing: 0; color: var(--ink-2); }
@@ -333,27 +334,19 @@
   .what em { font-size: 0.8125rem; font-style: normal; font-weight: 400; color: var(--ink-2); }
   .key { min-width: 2.75rem; height: 2.75rem; padding: 0 0.4rem; display: flex; align-items: center; justify-content: center; font-weight: 600; }
   .me { align-self: center; padding: 0; background: none; border-radius: 50%; }
-  .date + .me, .sharing + .me { margin-left: auto; }
+
   .modes { position: relative; margin-left: auto; align-self: center; display: flex; padding: 0.25rem; border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); }
   .modes::after { content: ""; position: absolute; inset: 0.25rem auto 0.25rem 0.25rem; width: calc(50% - 0.25rem); border-radius: 999px; background: var(--tile-on); box-shadow: 0 1px 5px #0002; transition: transform var(--slide); }
   .modes[data-mode="run"]::after { transform: translateX(100%); }
   .modes button { position: relative; z-index: 1; min-height: 2.9rem; width: 5.5rem; padding: 0; border-radius: 999px; background: none; font-size: 1.0625rem; font-weight: 600; }
   .modes button[aria-pressed="true"] { color: var(--tint-ink); }
   .modes button:disabled:not([aria-pressed="true"]) { opacity: 0.4; }
-  .side { flex-direction: row; gap: 1rem; }
-  .ring { height: 6.2rem; flex-shrink: 0; }
-  .mid { font-size: 2.4rem; }
   .big { font-size: 1.25rem; }
-  .dots { display: flex; gap: 0.4rem; }
-  .dots i { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: rgba(255, 255, 255, 0.24); }
-  .dots .did { background: #fff; }
   .bars { width: 100%; height: 100%; display: flex; justify-content: center; gap: 0.7rem; }
   .bars span { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.3rem; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
   .bars i { width: 1rem; min-height: 2px; border-radius: 4px 4px 0 0; background: #fff; }
   .dial { height: 100%; }
   .red { color: #ff8078; }
-  .beat { animation: beat ease-in-out infinite; }
-  @keyframes beat { 15% { transform: scale(1.22); } 40% { transform: scale(1); } }
   .library { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.8rem; }
   nav { display: flex; gap: 0.6rem; }
   nav .pill { min-height: 2.75rem; padding: 0 1.2rem; font-size: 1.0625rem; font-weight: 600; }
@@ -378,4 +371,63 @@
   .library-all button:not(.close) { width: 7rem; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; font-size: 0.9375rem; }
   .library-all .close { position: absolute; top: 1.5rem; right: 2rem; min-height: 2.75rem; padding: 0 1.3rem; background: var(--fill-selected); }
   .standby { position: absolute; inset: 0; z-index: 9; background: #000; animation: fade-in 900ms ease-out; }
+  .screen::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg,#02182544,transparent 35%,#04171c38 56%,#02131799); }
+  .screen { isolation: isolate; position: relative; box-sizing: border-box; height: 100%; display:flex; flex-direction:column; overflow:hidden; padding: 2.1rem 2.5rem 1.55rem; gap: 1.2rem; }
+  header { display:flex; align-items: center; gap: .9rem; }
+  .clock-block { align-self: start; text-shadow: 0 2px 18px #001c2777; }
+  .time { font-weight:300; font-variant-numeric:tabular-nums; font-size: 5.55rem; letter-spacing: -.065em; line-height: 1; }
+  .date { font-size: 1.17rem; margin-top: .45rem; color: #fff; }
+  .clock-block { flex-shrink:0; }
+  .status .chip { max-width:12.8rem; overflow:hidden; }
+  .status { display: flex; gap: .7rem; margin-left: auto; }
+  .chip, .modes, .dock, .widgets .tile:not(.timer) {
+    background: linear-gradient(145deg,#ffffff2b,#ffffff06 63%,#ffffff12),#061b224d;
+    border-radius: 1.95rem; backdrop-filter: blur(13px) saturate(155%);
+    box-shadow: inset 0 1px 0 #ffffff50, inset 0 -1px 0 #ffffff21, 0 .7rem 1.9rem #030e1633;
+  }
+  .glass-clear .widgets .tile:not(.timer) { background-color: #04192049; }
+  .glass-dark .widgets .tile:not(.timer), .glass-frosted .widgets .tile:not(.timer) { background-color:#0c202cce; }
+  .chip { display: flex; align-items:center; gap:.5rem; position:relative; height:3.4rem; padding:0 1.1rem; font-weight:600; white-space:nowrap; }
+  .pulse, .fire { display:flex; color:#ff758b; }
+  .fire { color: #ffb16d; }
+  .modes { margin-left:0; }
+  .widgets { height:16.6rem; margin: auto -2.5rem -1.3rem; padding: .5rem 2.5rem 1.3rem; display:flex; box-sizing:border-box; flex-shrink:0; overflow-x:auto; scrollbar-width:none; gap:1rem; scroll-snap-type:x proximity; scroll-padding:2.5rem; }
+  .widgets .tile { flex:1 0 14rem; width:auto; padding:1.4rem; scroll-snap-align:start; }
+  .widgets .feature, .widgets .timer { flex:1.45 0 20rem; }
+  .widgets .progress-card, .widgets .trails { flex:1.15 0 16.5rem; }
+  .widgets .streak { flex:1 0 12.8rem; }
+  .feature, .progress-card, .streak, .trails { align-items:stretch; justify-content:flex-start; gap:.48rem; text-align:left; }
+  h2 { font-size:2.25rem; font-weight:500; margin:0; letter-spacing:-.045em; line-height:1.16; }
+  .heading { display:flex; align-items:center; justify-content:space-between; font-weight:600; font-size:1.48rem; letter-spacing:-.035em; }
+  .heading span { color:#ffffffbe; }
+  .heading .fire { color:#ffb16d; }
+  .sub, .hint { font-size:1rem; color:#ffffffe0; }
+  .actions, .hint { display:flex; align-items:center; justify-content:space-between; gap:.55rem; }
+  .actions { margin-top:auto; }
+  .actions button { border-radius:3rem; font-weight:650; min-height:3.55rem; display:flex; align-items:center; justify-content:center; }
+  .go { background:#fafff7; color:#0d352e; flex:1; gap:.45rem; font-size:1.15rem; }
+  .auto { background:#ffffff24; font-size:.93rem; padding:0 .8rem; }
+  .hint { min-height:1.9rem; }
+  .hint button { padding:.3rem .2rem; background:transparent; font-size:.9rem; text-decoration:underline; }
+  .progress-total { margin:auto 0; color:#ffffffcf; font-size:1.15rem; }
+  .progress-total strong { color:white; font-size:3.7rem; font-weight:450; letter-spacing:-.06em; }
+  .meter { background:#ffffff35; border-radius:1rem; height:.65rem; overflow:hidden; }
+  .meter i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#64e4bd,#d8fa86); }
+  .weekdots { display:flex; justify-content:space-between; text-align:center; font-size:.8rem; color:#fffd; }
+  .weekdots i { display:block; background:#ffffff35; border-radius:50%; width:.84rem; height:.84rem; margin-bottom:.42rem; }
+  .weekdots i.did { background:#ffa366; box-shadow:0 0 10px #ee8b4266; }
+  .trails svg { position:absolute; bottom:0; left:0; width:100%; height:51%; z-index:-1; }
+  .dock { padding:.85rem 1.3rem; gap:1.15rem; max-width:100%; overflow-x:auto; scrollbar-width:none; }
+  .dock button { display:flex; align-items:center; flex-direction:column; gap:.42rem; font-size:.84rem; font-weight:550; min-width:5rem; }
+  .dock button span:last-child { max-width:5.6rem; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .activity-icon { display:grid; place-items:center; width:4rem; height:4rem; background:linear-gradient(155deg,#39bea9,#0b605e); border-radius:1.05rem; box-shadow:inset 0 1px 1px #fffa; }
+  .library { position:absolute; inset:0; z-index:4; padding:2.5rem; gap:1.5rem; background:#04171ace; backdrop-filter:blur(28px); }
+  .library-head { display:flex; align-items:center; gap:1rem; }
+  .library-head input { margin-left:auto; background:#ffffff20; border:1px solid #ffffff55; border-radius:3rem; color:white; font:inherit; padding:.8rem 1.3rem; }
+  .library-head input::placeholder { color:#fffb; }
+  .library-head .pill { padding:.85rem 1.45rem; }
+  .library nav { overflow-x:auto; white-space:nowrap; flex:none; }
+  .library .row { margin:0; padding:0; display:grid; grid-template-columns:repeat(3,1fr); grid-auto-rows:14rem; overflow:auto; }
+  @media (max-aspect-ratio: 3/2) { .screen { font-size: .9rem; } .widgets { height:17.2rem; } }
+  @media (max-height: 600px) { .widgets { height:15.6rem; } .screen { padding-block:1rem; } }
 </style>

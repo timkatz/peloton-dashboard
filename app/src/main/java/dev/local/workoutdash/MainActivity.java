@@ -175,6 +175,12 @@ public class MainActivity extends Activity {
         return dash;
     }
 
+    static String bundledImageType(String path) {
+        if (path.endsWith(".png")) return "image/png";
+        if (path.endsWith(".jpg") || path.endsWith(".jpeg")) return "image/jpeg";
+        return null;
+    }
+
     private WebResourceResponse bundled(String path) {
         try {
             if (path.startsWith("/icon/")) {
@@ -183,7 +189,8 @@ public class MainActivity extends Activity {
                 b.compress(Bitmap.CompressFormat.PNG, 100, out);
                 return new WebResourceResponse("image/png", null, new ByteArrayInputStream(out.toByteArray()));
             }
-            if (path.endsWith(".jpg")) return new WebResourceResponse("image/jpeg", null, getAssets().open("web" + path));
+            String imageType = bundledImageType(path);
+            if (imageType != null) return new WebResourceResponse(imageType, null, getAssets().open("web" + path));
             String type = path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css"
                 : path.endsWith(".woff2") ? "font/woff2" : path.endsWith(".svg") ? "image/svg+xml" : "text/html";
             return new WebResourceResponse(type, "utf-8", getAssets().open("web" + path));

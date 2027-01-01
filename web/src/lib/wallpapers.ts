@@ -24,6 +24,7 @@ export const TINTS: Tint[] = [
 ];
 
 export const PATTERNS: { id: string; name: string }[] = [
+  { id: "alpine", name: "Alpine dawn" },
   { id: "silk", name: "Silk" },
   { id: "aurora", name: "Aurora" },
   { id: "folds", name: "Folds" },

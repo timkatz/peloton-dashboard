@@ -230,7 +230,8 @@ async function test() {
       window.justRun = { connected: true, enabled: true, display: { speed: "4 mph", incline: "2%", age: 3 },
         keyNotice: { event: "removal", age: 5 } };
     });
-    await dash.getByText("Starts the timer").click();
+    await dash.getByText("Starts the timer").waitFor();
+    await dash.locator(".feature .go").click();
     assert.equal(await dash.evaluate(() => window.liveStarts?.length ?? 0), 0);
     await dash.getByText("Just Run data hidden while sharing").waitFor();
     assert.equal(await button(dash, "Read AfferFree").count(), 0);
@@ -270,7 +271,8 @@ async function test() {
       "5100 sample 9 8 - in", "6100 sample 1 1 0.25 unknown", "6200 finish",
     ].join("\n") }).trim().split("\n").map(line => JSON.parse(line));
     await dash.evaluate(stats => { window.recorder = stats; }, frames.at(-1).readings);
-    await dash.getByText("Timer + live metrics").click();
+    await dash.getByText("Timer + live metrics").waitFor();
+    await dash.locator(".feature .go").click();
     assert.deepEqual(await dash.evaluate(() => window.liveStarts), [await dash.evaluate(() => JSON.parse(localStorage.session).started)]);
     await button(dash, "Show Stride stats").click();
     await dash.getByText(/Peloton controls its own bar/).waitFor();

@@ -39,10 +39,14 @@ async function test() {
     const totals = page.locator(".stats .count");
     const running = () => page.evaluate(() => document.getAnimations().filter(a => a.playState === "running").length);
     await page.goto("https://tablet.test/index.html?demo");
+    await page.getByRole("button", { name: /Scenic routes/ }).click();
+    await page.getByRole("searchbox").fill("Paris");
+    assert.equal(await page.locator(".card").count(), 1);
     await page.getByRole("button", { name: "Cities", exact: true }).click();
     await page.getByRole("button", { name: "Forests", exact: true }).click();
     await page.waitForTimeout(280);
     assert.equal(await page.locator(".card img").first().isVisible(), false);
+    await page.locator(".library-head button").click();
     await page.locator(".modes button").last().click();
     await page.locator(".modes button").first().click();
     await page.waitForTimeout(260);

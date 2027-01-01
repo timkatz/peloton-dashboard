@@ -36,7 +36,13 @@
     await load();
     return true;
   }
-  void load();
+  function openAppsLink() {
+    if (location.hash !== "#apps" || !all?.people.length) return;
+    settings("dock");
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  void load().then(openAppsLink);
+  window.addEventListener("hashchange", openAppsLink);
   begin((settings) => change({ settings }));
   // Asks only "anything new?", and fetches everything when there is.
   let rev = "";
@@ -86,6 +92,9 @@
     <nav>
       {#each all.people as p (p.id)}<button class="who" aria-pressed={p.id === person?.id} onclick={() => choose(p.id)}><Avatar person={p} size="3.5rem" />{p.name}</button>{/each}
       <button class="who" onclick={() => settings("people", "")}><span class="plus"><Icon name="plus" size="1.4rem" /></span>Add</button>
+      {#if person}
+        <button class="manage-apps" onclick={() => settings("dock")}><Icon name="grid" size="1.2rem" />Apps &amp; sign-in</button>
+      {/if}
       <button class="round gear" aria-label="Settings" onclick={() => settings("people")}><Icon name="sliders" size="1.5rem" /></button>
     </nav>
     {#if person}
@@ -156,7 +165,9 @@
   .who[aria-pressed="true"] { color: #fff; }
   .who[aria-pressed="true"] :global(.avatar) { outline: 2.5px solid #fff; outline-offset: 2.5px; }
   .plus { width: 3.5rem; height: 3.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--glass-raised); }
-  .gear { margin-left: auto; }
+  .manage-apps { margin-left:auto; padding:0 1.1rem; height:3rem; display:flex; align-items:center; gap:.55rem; white-space:nowrap; border-radius:2rem; font-weight:600; background:#ffffff24; }
+  .gear { flex-shrink:0; }
+  @media (max-width:600px) { .manage-apps { padding:0 .8rem; font-size:.9rem; } }
   .top { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.8rem; }
   .top .tile { text-shadow: 0 1px 4px #0004; background-color: #060b1f38; min-height: 8rem; gap: 0.2rem; }
   .top .tile-state { color: #fffffff0; }

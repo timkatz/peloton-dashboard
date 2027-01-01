@@ -20,7 +20,7 @@ export type WidgetId = (typeof WIDGETS)[number]["id"];
 
 export const initial = {
   tint: "forest",
-  pattern: "folds",
+  pattern: "alpine",
   glass: "standard",
   clock24: false,
   widgets: ["start", "goal", "streak", "heart", "weather"] as WidgetId[],

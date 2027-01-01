@@ -104,6 +104,7 @@ html {
     color-mix(in srgb, var(--tint-deep) 62%, #05061a);
 }
 /* Folds: cloth lying in a few soft pleats, with no hard edges. */
+.wp-alpine { background: #102f35 url("./lib/alpine.png") center / cover no-repeat; }
 .wp-folds {
   background:
     var(--grain),
