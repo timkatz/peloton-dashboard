@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Calendar from "./Calendar.svelte";
   import Count from "../lib/Count.svelte";
   // Everyone's workouts, on a phone or a computer.
   import { empty, workoutKey, type Shared, type SyncWorkout } from "../../../shared/sync";
@@ -59,6 +60,16 @@
   $effect(() => { if (all && person) { const a = $state.snapshot(all) as All, p = $state.snapshot(person); untrack(() => showPerson(a, p)); } });
   let everything = $derived((all?.workouts ?? []).filter((w) => w.person === person?.id));
   let list = $derived(show === "all" ? everything : everything.filter((w) => kindOf(w) === show));
+  let calendar = $state(false);
+  let month = $state(untrack(() => new Date(now.getFullYear(),now.getMonth(),1)));
+  let day = $state(0);
+  function shift(delta:number) {
+    day = 0;
+    month = new Date(month.getFullYear(),month.getMonth()+delta,1);
+  }
+  let monthly = $derived(list.filter(w => w.at >= +month && w.at < +new Date(month.getFullYear(),month.getMonth()+1,1)));
+  let entries = $derived(!calendar ? list : !day ? monthly : monthly.filter(w => new Date(w.at).getDate() === day));
+  const distance = (miles:number) => miles > 0 && miles < .01 ? "<0.01" : miles.toFixed(miles > 0 && miles < 1 ? 2 : 1);
   let others = $derived(everything.some((w) => kindOf(w) === "other"));
   let week = $derived(thisWeek(everything, today));
   let done = $derived(total(week, "minutes"));
@@ -66,11 +77,11 @@
   let streak = $derived(person?.streak === "weeks" ? weekStreak(everything, today, goal) : dayStreak(everything, today));
   let words = $derived(cheer(everything, today, goal));
   const NAMES = { walk: "Walk", run: "Run", workout: "Workout" };
-  function choose(id: string) { who = id; count = 20; localStorage.setItem("who", id); }
+  function choose(id: string) { who = id; count = 20; asked = ""; day = 0; show = "all"; localStorage.setItem("who", id); }
 
   let draft = $state({ mode: "walk" as Mode, date: "", minutes: 30, miles: "" });
   function openAdd() {
-    const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    const d = new Date(); if (calendar && day) d.setFullYear(month.getFullYear(),month.getMonth(),day); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
     draft = { mode: "walk", date: d.toISOString().slice(0, 16), minutes: 30, miles: "" };
     sheet = "add";
   }
@@ -90,45 +101,58 @@
   {#if all?.backups.trouble}<p class="note">The daily backup is failing. The server's log says why.</p>{/if}
   {#if all}
     <nav>
-      {#each all.people as p (p.id)}<button class="who" aria-pressed={p.id === person?.id} onclick={() => choose(p.id)}><Avatar person={p} size="3.5rem" />{p.name}</button>{/each}
+      {#each all.people as p (p.id)}<button class="who" aria-pressed={p.id === person?.id} onclick={() => choose(p.id)}><Avatar person={p} size="2.85rem" />{p.name}</button>{/each}
       <button class="who" onclick={() => settings("people", "")}><span class="plus"><Icon name="plus" size="1.4rem" /></span>Add</button>
+      <div class="tools">
       {#if person}
         <button class="manage-apps" onclick={() => settings("dock")}><Icon name="grid" size="1.2rem" />Apps &amp; sign-in</button>
       {/if}
       <button class="round gear" aria-label="Settings" onclick={() => settings("people")}><Icon name="sliders" size="1.5rem" /></button>
+      </div>
     </nav>
     {#if person}
       <section class="top">
         <button class="tile goal" onclick={() => settings("people", person!.id)}>
-          <svg viewBox="-50 -50 100 100" fill="none" stroke-width="12" stroke-linecap="round" transform="rotate(-90)"><circle r="43" stroke="rgba(255,255,255,0.22)" />{#if done}<circle r="43" stroke="#a6ff3d" pathLength="100" stroke-dasharray="{Math.min(100, (done / goal) * 100)} 200" />{/if}</svg>
+          <svg viewBox="-50 -50 100 100" fill="none" stroke-width="12" stroke-linecap="round" transform="rotate(-90)"><circle r="43" stroke="rgba(255,255,255,0.22)" />{#if done}<circle r="43" stroke="#78f2c6" pathLength="100" stroke-dasharray="{Math.min(100, (done / goal) * 100)} 200" />{/if}</svg>
           <span class="big"><Count value={Math.round(done)} /></span><span class="tile-state">of {goal} min this week</span>
         </button>
-        <div class="tile"><span class="big"><Count value={streak} /></span><span class="tile-state">{person.streak === "weeks" ? (streak === 1 ? "week at goal" : "weeks at goal") : streak === 1 ? "day streak" : "days in a row"}</span></div>
-        <div class="tile"><span class="big"><Count value={total(week, "miles").toFixed(1)} /></span><span class="tile-state">miles this week</span></div>
-        <div class="tile words"><b>{words.title}</b><span class="tile-state">{words.text}</span></div>
+        <div class="tile"><span class="eyebrow flame"><Icon name="flame" size="1.1rem"/> Streak</span><span class="big"><Count value={streak} /></span><span class="tile-state">{person.streak === "weeks" ? (streak === 1 ? "week at goal" : "weeks at goal") : streak === 1 ? "day streak" : "days in a row"}</span></div>
+        <div class="tile"><span class="eyebrow">Distance</span><span class="big"><Count value={distance(total(week, "miles"))} /></span><span class="tile-state">miles this week</span></div>
+        <div class="tile words"><span class="eyebrow">This week</span><b>{words.title}</b><span class="tile-state">{words.text}</span></div>
       </section>
       <div class="lower">
       <section class="panel graph">
+        <header><h2>Activity</h2><div class="switch">
+          <button aria-pressed={!calendar} onclick={() => calendar = false}>Trends</button>
+          <button aria-pressed={calendar} onclick={() => calendar = true}>Calendar</button>
+        </div></header>
         <div class="segs">
         <div class="seg">{#each [["all", "All"], ["walk", "Walks"], ["run", "Runs"], ...(others ? [["other", "Other"]] as const : [])] as const as [id, name] (id)}<button aria-pressed={show === id} onclick={() => (show = id)}>{name}</button>{/each}</div>
+        {#if !calendar}
         <div class="seg">{#each [["minutes", "Time"], ["miles", "Distance"], ["bpm", "Heart"]] as const as [id, name] (id)}<button aria-pressed={measure === id} onclick={() => (measure = id)}>{name}</button>{/each}</div>
         <div class="seg">{#each [["days", "4 wk"], ["weeks", "12 wk"], ["months", "Year"], ["years", "All"]] as const as [id, name] (id)}<button aria-pressed={span === id} onclick={() => (span = id)}>{name}</button>{/each}</div>
+        {/if}
         </div>
+        {#if calendar}
+          <Calendar {month} {shift} bind:day list={monthly} />
+        {:else}
         <div class="legend"><span><i style="background: {COLORS.walk}"></i>Walks</span><span><i style="background: {COLORS.run}"></i>Runs</span>{#if others}<span><i style="background: {COLORS.other}"></i>Other</span>{/if}<em>{measure === "bpm" ? "Average BPM" : measure === "miles" ? "Miles" : "Minutes"} per {span.slice(0, -1)}</em></div>
         <div class="plot"><Trend fill data={buckets(list, today, span, measure)} {span} {measure} goal={span === "weeks" && measure === "minutes" && show === "all" ? goal : undefined} />{#if !list.length}<p class="none">{everything.length ? "No workouts match this filter." : "Your graph starts with your first workout."}</p>{/if}</div>
+        {/if}
       </section>
       <section class="panel log">
-        <header><h2>Workouts</h2><button class="add" onclick={openAdd}>Add</button></header>
+        <header><h2>{calendar ? new Date(month.getFullYear(),month.getMonth(),day || 1).toLocaleDateString("en-US",day ? {month:"short",day:"numeric"} : {month:"long"}) : "Workouts"}</h2>
+          {#if calendar && day}<button class="reset" onclick={() => day = 0}>All month</button>{/if}<button class="add" onclick={openAdd}>Add</button></header>
         <div class="rows">
-        {#each list.slice(-count).reverse() as w (w.at)}
+        {#each entries.slice(-count).reverse() as w (w.at)}
           <div class="workout">
             <i style="background: {COLORS[kindOf(w)]}"></i>
             <div><b title={nameOf(w)}>{nameOf(w)}</b>{#if workoutMetrics(w)}<span>{workoutMetrics(w)}</span>{/if}<span>{new Date(w.at).toLocaleDateString(undefined, new Date(w.at).getFullYear() === now.getFullYear() ? { weekday: "short", month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" })}</span></div>
-            <div class="nums"><b>{w.minutes} min</b><span>{[w.miles && `${w.miles.toFixed(1)} mi`, w.bpm && `${w.bpm} BPM`].filter(Boolean).join(" · ")}</span></div>
-            <button class:sure={asked === workoutKey(w)} onclick={() => { if (asked === workoutKey(w)) void change({ removed: [workoutKey(w)] }); else asked = workoutKey(w); }}>{asked === workoutKey(w) ? "Sure?" : "Delete"}</button>
+            <div class="nums"><b>{w.minutes} min</b><span>{[w.miles && `${distance(w.miles)} mi`, w.bpm && `${w.bpm} BPM`].filter(Boolean).join(" · ")}</span></div>
+            <button aria-label="{asked === workoutKey(w) ? 'Confirm delete' : 'Delete'} {nameOf(w)}" onblur={() => asked = ""} class:sure={asked === workoutKey(w)} onclick={() => { if (asked === workoutKey(w)) void change({ removed: [workoutKey(w)] }); else asked = workoutKey(w); }}>{#if asked === workoutKey(w)}Sure?{:else}<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>{/if}</button>
           </div>
-        {:else}<p class="note">Nothing yet. Finish a workout on the tablet, or tap Add.</p>{/each}
-        {#if list.length > count}<button class="more" onclick={() => (count += 50)}>Show more</button>{/if}
+        {:else}<p class="note">No workouts here yet.</p>{/each}
+        {#if entries.length > count}<button class="more" onclick={() => (count += 50)}>Show more</button>{/if}
         </div>
       </section>
       </div>
@@ -145,7 +169,7 @@
         <div class="segments">{#each ["walk", "run", "workout"] as const as m (m)}<button aria-pressed={draft.mode === m} onclick={() => (draft.mode = m)}>{NAMES[m]}</button>{/each}</div>
         <label><span>Started</span><input type="datetime-local" bind:value={draft.date} /></label>
         <label><span>Minutes</span><input type="number" inputmode="numeric" min="1" bind:value={draft.minutes} /></label>
-        <label><span>Miles (optional)</span><input type="number" inputmode="decimal" step="0.1" min="0" bind:value={draft.miles} /></label>
+        <label><span>Miles (optional)</span><input type="number" inputmode="decimal" step="0.01" min="0" bind:value={draft.miles} /></label>
         <button class="save" onclick={saveWorkout}>Save</button>
       </Sheet>
     {:else if all}
@@ -156,6 +180,7 @@
 
 <style>
   :global(html), :global(body), :global(#app) { height: auto !important; min-height: 100%; overflow: visible !important; }
+  :global(html) { font-size:clamp(15px,1.05vw,18px) }
   :global(body) { background: #10241a; }
   .page { position: fixed; inset: 0; }
   .page::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#080d2180, #080d2129 70%); }
@@ -164,12 +189,13 @@
   .who { padding: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; font-size: 0.875rem; font-weight: 600; color: var(--ink-2); }
   .who[aria-pressed="true"] { color: #fff; }
   .who[aria-pressed="true"] :global(.avatar) { outline: 2.5px solid #fff; outline-offset: 2.5px; }
-  .plus { width: 3.5rem; height: 3.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--glass-raised); }
+  .plus { width: 2.85rem; height: 2.85rem; display: grid; place-items: center; border-radius: 50%; background: var(--glass-raised); }
   .manage-apps { margin-left:auto; padding:0 1.1rem; height:3rem; display:flex; align-items:center; gap:.55rem; white-space:nowrap; border-radius:2rem; font-weight:600; background:#ffffff24; }
+  .tools {display:flex;gap:.75rem;margin-left:auto;align-items:center}
   .gear { flex-shrink:0; }
   @media (max-width:600px) { .manage-apps { padding:0 .8rem; font-size:.9rem; } }
   .top { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.8rem; }
-  .top .tile { text-shadow: 0 1px 4px #0004; background-color: #060b1f38; min-height: 8rem; gap: 0.2rem; }
+  .top .tile { text-shadow: 0 1px 4px #0004; background:linear-gradient(125deg,#ffffff21,transparent),#081d2b78;backdrop-filter:blur(20px); min-height: 8rem; gap: 0.2rem; }
   .top .tile-state { color: #fffffff0; }
   .who, .add { transition: transform var(--press); }
   .who:active, .add:active { transform: scale(0.95); }
@@ -178,7 +204,7 @@
   .words { grid-column: span 2; min-height: 5rem !important; }
   .words b { font-size: 1.125rem; }
   .big { font-family: var(--font-rounded); font-size: 2.6rem; line-height: 1.1; font-weight: 600; }
-  .panel { padding: 1.1rem; border-radius: var(--radius-tile); background: rgba(16, 18, 24, 0.72); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: inset 0 0 0 1px var(--hairline); --material: #1e1e25; }
+  .panel { padding: 1.1rem; border-radius: var(--radius-tile); background: rgba(9, 21, 31, .79); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: inset 0 0 0 1px var(--hairline); --material: #1e1e25; }
   .seg { margin-bottom: 0.6rem; }
   .seg button { min-height: 2.75rem; }
   .legend { display: flex; gap: 1rem; margin: 0.8rem 0 0.5rem; font-size: 0.875rem; }
@@ -188,15 +214,15 @@
   header { display: flex; justify-content: space-between; align-items: center; }
   h2 { margin: 0; font-size: 1.25rem; }
   .add { min-height: 2.75rem; padding: 0 1.1rem; border-radius: 999px; background: var(--accent); font-weight: 600; }
-  .workout { display: flex; align-items: center; gap: 0.8rem; min-height: 4rem; border-bottom: 0.5px solid var(--hairline); }
+  .workout { display: flex; align-items: center; gap:.65rem; padding:.85rem 0; line-height:1.35; border-bottom: 0.5px solid var(--hairline); }
   .workout div { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
   .workout > div { min-width: 0; }
-  .workout > div:first-of-type { flex: 1.4; }
+  .workout > div:first-of-type { flex: 1.4; overflow-wrap:anywhere; }
   .workout .nums span { white-space: nowrap; }
-  .workout .nums { flex: 0 0 auto; min-width: 7.2rem; }
-  .workout b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .workout .nums { flex: 0 0 auto; text-align:right; }
+  .workout b { line-height:1.28; }
   .workout span { font-size: 0.875rem; color: var(--label-2); }
-  .workout button { min-width: 4.5rem; min-height: 2.75rem; padding: 0; background: none; text-align: right; font-size: 0.9375rem; color: var(--label-2); }
+  .workout button { min-width: 2.55rem; min-height: 2.75rem; padding: 0; background: none; text-align:center; font-size:.86rem; color: var(--label-2); }
   .workout .sure { color: #ff6961; font-weight: 600; }
   .more { display: block; width: 100%; min-height: 2.75rem; line-height: 2.75rem; background: none; text-align: center; font-size: 0.9375rem; color: #5eb0ff; text-decoration: none; }
   .note, .help { margin: 0; padding: 0.8rem 0; color: var(--label-2); line-height: 1.45; }
@@ -212,11 +238,11 @@
   @media (min-width: 760px) { .top { grid-template-columns: repeat(4, 1fr); } .goal { grid-row: auto; } .goal svg { width: 5rem; margin-bottom: 0.4rem; } .words { grid-column: auto; } }
   /* A computer: everything on one screen. Only the list of workouts scrolls, inside its own panel. */
   @media (min-width: 760px) {
-    .segs { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 0.7rem; }
+    .segs { display: grid; grid-template-columns: 1.18fr 1.05fr 1fr; gap: 0.7rem; }
     .seg { margin: 0; }
   }
-  @media (min-width: 1000px) and (min-height: 500px) {
-    main.full { height: 100dvh; max-width: 92rem; padding: 1rem 1.5rem 1.25rem; gap: 0.9rem; overflow: hidden; }
+  @media (min-width: 1080px) and (min-height: 660px) {
+    main.full { height: 100dvh; max-width: 99rem; padding: 1rem 1.5rem 1.25rem; gap: 0.9rem; overflow: hidden; }
     nav { flex-shrink: 0; margin: -0.8rem -1rem; padding: 1rem 1.2rem; }
     .full nav .who { flex-direction: row; gap: 0.7rem; align-items: center; font-size: 1rem; }
     nav { align-items: center; }
@@ -228,11 +254,40 @@
     .goal .big { align-self: end; }
     .goal .tile-state { align-self: start; }
     .big { font-size: clamp(1.9rem, 5dvh, 2.8rem); }
-    .lower { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(20rem, 1fr); }
+    .lower { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(25rem, 1fr); }
     .graph, .log { min-height: 0; display: flex; flex-direction: column; }
     .seg button { min-height: max(2.2rem, 36px); padding: 0 0.1rem; font-size: 0.875rem; }
     .plot { flex: 1; min-height: 0; height: auto; }
     .rows { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; margin-top: 0.4rem; padding-right: 0.4rem; }
-    .workout { min-height: 3.4rem; }
+    .graph {overflow-y:auto}
+  }
+  header {min-height:2.8rem;margin-bottom:.7rem}
+  .switch {display:flex;gap:.2rem;padding:.22rem;background:#ffffff12;border-radius:2rem}
+  .switch button,.reset {border-radius:2rem;background:none;font-weight:600;font-size:.9rem;padding:.62rem 1rem}
+  .switch button[aria-pressed=true],.add {background:#b5f6df;color:#0a332a}
+  .eyebrow {font-size:.87rem;color:#acffe5;display:flex;align-items:center;gap:.35rem;font-weight:600}
+  .flame {color:#ffd199}
+  .words b {font-size:1.45rem;letter-spacing:-.03em}
+  .tile .tile-state {font-size:.9rem}
+  .workout span {color:#ffffffbb}
+  .workout button:hover,.workout button:focus {color:#ffafa9}
+  .rows {overflow-wrap:anywhere}
+  @media(max-width:600px) {
+    nav {flex-wrap:wrap;align-items:center;gap:.8rem}
+    .who {min-width:3.25rem}
+    .tools {width:100%}
+    .manage-apps {margin-left:0;flex:1;justify-content:center}
+    .gear {margin-left:auto}
+    .workout {gap:.45rem}
+    .workout span {font-size:.78rem}
+    .workout .nums {max-width:6rem}
+    .workout .nums span {white-space:normal}
+    .legend {gap:.55rem;flex-wrap:wrap}
+    .panel {padding:.85rem}
+    .switch button {padding:.6rem .74rem}
+  }
+  @media(min-width:1080px) and (max-width:1300px) {
+    .segs {gap:.3rem}
+    .seg button {font-size:.78rem}
   }
 </style>

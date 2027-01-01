@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { reviewSession, session, ui, useManualTimer } from "./lib/store.svelte";
+  import { prefs, look, reviewSession, session, ui, useManualTimer } from "./lib/store.svelte";
   import { sharing } from "./lib/view.svelte";
   import { isTablet, isTread, justRunStatus, justRunValues, justRunWaiting, native, type Heart, type Readings, type PluginReadings } from "./lib/native";
   import { duration } from "./lib/activity";
@@ -124,8 +124,8 @@
   }
 </script>
 
-<section class="run" aria-label="Workout details">
-  <header><strong>{session.mode === "run" ? "Free run" : "Free walk"}</strong>
+<section class="run wp-{look().pattern} glass-{prefs.glass}" aria-label="Workout details">
+  <header><div class="title"><strong>{session.mode === "run" ? "Free run" : "Free walk"}</strong>{#if session.on && !session.auto}<span class="elapsed">Elapsed time</span>{/if}<div class="time">{duration(seconds)}</div></div>
     {#if canCollect && !session.auto && session.on && !ui.away && !sharing.active}
       <button class="bar" disabled={collection === "releasing"}
         aria-pressed={collection === "tracking"}
@@ -140,21 +140,28 @@
     {/if}
     <button onclick={close}>Stride</button></header>
   <div class="body">
-    <div class="time">
-      <span>{!session.on ? "Timer paused" : !session.auto ? "Elapsed time" :
-        tread.autoState === "recording" ? "Auto recording" : seconds ? "Auto paused · Waiting for distance" : "Auto record · Waiting for distance"}</span>
-      <b>{duration(seconds)}</b>
-      {#if pace}<div>{pace} / mi · Current pace</div>{/if}
-      <div>Lap {session.laps.length + 1} · {duration(Math.max(0, seconds - previous))}</div>
-      {#if previous}<small>Last lap · {duration(previous - (session.laps.at(-2) ?? 0))}</small>{/if}
-    </div>
     <div class="stats">
-      <div><span>Heart rate</span><b>{pulse.state === "live" && pulse.bpm ? pulse.bpm : "—"}</b> bpm</div>
-      <div><span>Observed miles</span><b>{tread.miles?.toFixed(2) ?? "—"}</b></div>
-      <div><span>Speed</span><b>{speed?.toFixed(1) ?? "—"}</b>{forwarded ? "" : " mph"}</div>
-      <div><span>Incline</span><b>{incline?.toFixed(1) ?? "—"}</b>{forwarded ? "" : " %"}</div>
+      <div class="heart"><span>Heart rate</span><b>{pulse.state === "live" && pulse.bpm ? pulse.bpm : "—"}</b> bpm</div>
+      <div class="orb distance"><b>{tread.miles?.toFixed(2) ?? "—"}</b><span>Observed miles</span></div>
+      <div class="orb speed">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="46" pathLength="100" stroke="#ffffff35" stroke-dasharray="75 100"/>
+          {#if live && speed != null && speed > 0}
+            <circle cx="50" cy="50" r="46" pathLength="100" stroke="#69f4cf" stroke-dasharray="{75 * speed / Math.max(5,Math.ceil(speed/5)*5)} 100"/>
+          {/if}
+        </svg>
+        <b>{speed?.toFixed(1) ?? "—"}</b><span>Speed{forwarded || showPrism ? "" : " · mph"}</span>
+        {#if live && speed != null}<small>0 – {Math.max(5,Math.ceil(speed/5)*5)} mph</small>{/if}
+      </div>
+      <div class="orb grade"><b>{incline?.toFixed(1) ?? "—"}</b><span>Incline{forwarded || showPrism ? "" : " · %"}</span></div>
+      <div class="lap"><span>Lap {session.laps.length + 1}</span>{duration(Math.max(0,seconds-previous))}</div>
+      <div class="pace"><span>Current pace</span>{pace ? pace+" / mi" : "—"}</div>
+      <div class="last"><span>Last lap</span>{previous ? duration(previous - (session.laps.at(-2) ?? 0)) : "—"}</div>
     </div>
   </div>
+  {#if !session.on || session.auto}
+    <p>{!session.on ? "Timer paused" : tread.autoState === "recording" ? "Auto recording" : seconds ? "Auto paused · Waiting for distance" : "Auto record · Waiting for distance"}</p>
+  {/if}
   {#if session.auto}
     <div class="reader">
       <div>
@@ -246,34 +253,35 @@
 </section>
 
 <style>
-  .run { position: absolute; inset: 0; z-index: 3; padding: 2rem 4rem 4rem; display: flex; flex-direction: column; overflow-y: auto; background: linear-gradient(125deg, #103e3c, #0c202c 54%, #101622); color: white; font-variant-numeric: tabular-nums; }
-  header, footer, .body { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-  header { font-size: 1.6rem; }
-  .bar { margin-left: auto; font-size: 1.05rem; }
-  .bar + .bar { margin-left: 0; }
-  .bar[aria-pressed="true"] { background: #a0f3d3; color: #08312c; }
-  .body { flex: 1; }
-  .time { font-size: 1.6rem; }
-  span, small, p { display: block; color: #c9dcd9; font-size: 1.1rem; }
-  small { margin-top: 0.65rem; }
-  .time b { display: block; font-size: 9vw; line-height: 1.2; letter-spacing: -0.05em; margin-bottom: 1rem; }
-  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.8rem; width: 42%; }
-  .stats div { padding: 1.3rem; background: #ffffff10; border-radius: 1.3rem; }
-  .stats b { font-size: 3rem; }
-  .reader { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 1.2rem; margin-bottom: 1rem; border-radius: 1.3rem; background: #a0f3d311; }
-  .reader strong { font-size: 1.2rem; }
-  .reader span { margin-top: 0.25rem; font-size: 1rem; }
-  .reader button { flex-shrink: 0; font-size: 1.05rem; }
-  .reader button[aria-pressed="true"] { background: #a0f3d3; color: #08312c; }
-  @media (max-height: 43rem) {
-    .run { padding-block: 1rem; overflow-y: auto; }
-    .stats div { padding: 0.75rem; }
-    .stats b { font-size: 2.1rem; }
-    .time b { font-size: 7vw; }
-  }
-  p { text-align: center; margin: 0 0 1.3rem; }
-  button { padding: 1rem 1.8rem; background: #ffffff20; border-radius: 3rem; font-size: 1.2rem; font-weight: 600; color: white; }
-  footer button { flex: 1; padding: 1.3rem; font-size: 1.4rem; }
-  button:disabled { opacity: 0.45; }
-  .finish { background: #a0f3d3; color: #08312c; }
+  .run {position:absolute;inset:0;isolation:isolate;z-index:3;padding:2.6vh 4vw 4vh;display:flex;flex-direction:column;overflow-y:auto;color:white;font-variant-numeric:tabular-nums;text-shadow:0 2px 10px #00152188}
+  .run::before {content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#0312229e,#06172042 34%,#03141bbd 68%,#021319ed)}
+  header,footer,.reader {display:flex;align-items:center;gap:.8rem}
+  .title {margin-right:auto;font-size:1.15rem}
+  .elapsed {display:inline;margin-left:.6rem;font-size:.9rem}
+  .time {font-size:3rem;line-height:1.05;letter-spacing:-.04em}
+  button,.reader,.orb {background:linear-gradient(145deg,#ffffff26,#ffffff08),#0c1a2640;backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px #ffffff50,0 7px 22px #04122227}
+  button {padding:.85rem 1.35rem;border-radius:3rem;font-size:1.05rem;font-weight:600;color:white;white-space:nowrap}
+  button:disabled {opacity:.52}
+  button[aria-pressed="true"],.finish {background:#adf7dc;color:#082e29}
+  .body {flex:1;display:grid;place-items:center;padding:.5rem 0}
+  .stats {display:grid;grid-template-columns:repeat(12,1fr);width:min(72vw,128vh);align-items:center;justify-items:center;row-gap:1.4vh;text-align:center;font-size:1.5rem}
+  .stats div {grid-column:span 3}
+  .stats .orb {grid-row:1;grid-column:span 4;border-radius:50%;width:min(17vw,29vh);aspect-ratio:1;display:flex;flex-direction:column;justify-content:center;background-color:#09192750}
+  .stats .grade {grid-column:1/5}
+  .stats .speed {grid-column:5/9;width:min(23vw,39vh);position:relative}
+  .stats .distance {grid-column:9/13}
+  .orb b {font-size:min(5vw,9vh);font-weight:350;letter-spacing:-.055em}
+  .distance b {font-size:min(4.15vw,7.4vh)}
+  .speed b {font-size:min(7.8vw,13vh)}
+  svg {position:absolute;inset:0;width:100%;fill:none;stroke-width:1.9;stroke-linecap:round;transform:rotate(135deg)}
+  span,small {display:block;font-size:1rem;color:#ffffffdc}
+  small {font-size:.8rem;margin-top:.4rem}
+  .heart b {color:#ffadc1;font-weight:500}
+  .reader {border-radius:1.25rem;padding:.6rem 1rem;margin-top:.4rem;font-size:1rem}
+  .reader div {margin-right:auto}
+  .reader span {font-size:.89rem}
+  p {margin:.6rem 0;text-align:center;color:#fffe;font-size:.9rem}
+  footer {justify-content:center}
+  footer button {min-width:12rem;font-size:1.14rem}
+  @media(max-height:600px) { .run {padding-block:1vh} .time {font-size:2rem} button {padding:.65rem 1rem} }
 </style>

@@ -14,6 +14,7 @@ export const WIDGETS = [
   { id: "cheer", name: "Motivation" },
   { id: "weather", name: "Weather" },
   { id: "analog", name: "Clock" },
+  { id: "trails", name: "Scenic routes" },
   { id: "date", name: "Date" },
 ] as const;
 export type WidgetId = (typeof WIDGETS)[number]["id"];
@@ -153,6 +154,7 @@ export function switchTo(id: string) {
   people.current = id;
   keepPeople();
   Object.assign(prefs, load());
+  void refreshWeather();
   clockStyle.hour24 = prefs.clock24;
   history.list = demo ? [] : stored<Workout[]>(keyFor("history"), []);
   native.heartPerson(keyFor(""));
@@ -190,22 +192,45 @@ function sample(): Workout[] {
 }
 
 // ---- Weather, from Open-Meteo, only once a place has been chosen ----
-export const weather = $state({ temperature: null as number | null, condition: "" });
-const WORDS: [number, string][] = [[0, "Clear"], [2, "Partly cloudy"], [3, "Cloudy"], [48, "Fog"], [57, "Drizzle"], [67, "Rain"], [77, "Snow"], [82, "Showers"], [86, "Snow showers"], [99, "Storms"]];
+import { forecast, forecastURL } from "./forecast";
+export const weather = $state({
+  temperature: null as number | null, condition: "", loading:false, failed:false,
+  data: null as ReturnType<typeof forecast> | null
+});
+let request: AbortController | undefined;
+let locationKey = "";
 export async function refreshWeather() {
-  if (!prefs.place) return;
+  request?.abort();
+  const key = JSON.stringify(prefs.place);
+  if (key !== locationKey) {
+    locationKey = key;
+    Object.assign(weather, {temperature:null, condition:"", loading:false, failed:false, data:null});
+  }
+  if (!prefs.place) {
+    if (query.has("demo")) Object.assign(weather, {temperature:64, condition:"Partly cloudy"});
+    return;
+  }
   const { latitude, longitude } = prefs.place;
+  const controller = request = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  weather.loading = true;
+  weather.failed = false;
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code&temperature_unit=fahrenheit`);
-    const c = (await r.json()).current;
-    weather.temperature = Math.round(c.temperature_2m);
-    weather.condition = WORDS.find(([code]) => c.weather_code <= code)?.[1] ?? "";
-  } catch { /* keep the last reading */ }
+    const r = await fetch(forecastURL(latitude,longitude), { signal:controller.signal, cache:"no-store" });
+    if (!r.ok) throw Error();
+    const data = forecast(await r.json());
+    if (request === controller) Object.assign(weather, {data, temperature:data.temperature, condition:data.condition});
+  } catch {
+    if (request === controller) weather.failed = true;
+  } finally {
+    clearTimeout(timeout);
+    if (request === controller) weather.loading = false;
+  }
 }
 export async function findPlaces(name: string) {
   const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=5&name=${encodeURIComponent(name)}`);
   return ((await r.json()).results ?? []) as { name: string; admin1?: string; country?: string; latitude: number; longitude: number }[];
 }
-if (query.has("demo")) { weather.temperature = 64; weather.condition = "Partly cloudy"; }
+
 void refreshWeather();
 setInterval(refreshWeather, 15 * 60_000);

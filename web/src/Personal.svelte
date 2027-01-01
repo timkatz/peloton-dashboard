@@ -12,7 +12,7 @@
   import "./lib/settings.css";
   import { SITES } from "./lib/sites";
   import { findPlaces, prefs, refreshWeather, save, ui, WIDGETS, type WidgetId } from "./lib/store.svelte";
-  import { PATTERNS, TINTS, tintById, tintStyle } from "./lib/wallpapers";
+  import { NATURE, PATTERNS, TINTS, tintById, tintStyle } from "./lib/wallpapers";
   import { standbyFaces } from "./standby/faces";
   import FaceView from "./standby/FaceView.svelte";
   import { FACE_FONTS } from "./standby/fonts";
@@ -57,12 +57,31 @@
   let signing = $state("");
   $effect(() => { if (page !== "dock") signing = ""; });
   const allApps = $derived([...Object.entries(SITES).map(([id, s]) => ({ id, name: s.name })), ...apps]);
+  // Scenic routes predates custom layouts and remains available on older profiles.
+  let ordered = $derived(prefs.widgets.includes("trails") ? prefs.widgets : [...prefs.widgets, "trails" as const]);
+  function moveWidget(i:number) {
+    prefs.widgets = [...ordered];
+    earlier(prefs.widgets,i);
+  }
+  let natureOpen = $state(false);
+  let scene = $derived(NATURE.find(p => p.id === prefs.pattern));
 </script>
 
   {#if page === "look"}
     <div class="group">
       <span class="label">Color</span>
       <div class="swatches">{#each TINTS as t (t.id)}<button class="swatch" style={tintStyle(t)} aria-label={t.name} aria-pressed={t.id === prefs.tint} onclick={() => set(() => (prefs.tint = t.id))}></button>{/each}</div>
+    </div>
+    <div class="group">
+      <div class="section">
+        <button class="item" aria-expanded={natureOpen} onclick={() => natureOpen = !natureOpen}>
+          <span style="display:flex;align-items:center;gap:1rem"><span class="wp-{scene?.id ?? 'alpine'}" style="width:4rem;height:2.5rem;border-radius:.5rem"></span>Nature</span>
+          <span class="value">{scene?.name ?? "5 landscapes"} {natureOpen ? "▴" : "▾"}</span>
+        </button>
+      </div>
+      {#if natureOpen}
+      <div class="grid" style={tintStyle(tintById(prefs.tint))}>{#each NATURE as p (p.id)}<button class="choice" aria-pressed={p.id === prefs.pattern} onclick={() => set(() => (prefs.pattern = p.id))}><span class="thumb wp-{p.id}"></span>{p.name}</button>{/each}</div>
+      {/if}
     </div>
     <div class="group">
       <span class="label">Pattern</span>
@@ -75,14 +94,14 @@
   {:else if page === "widgets"}
     <div class="group"><span class="label">On the home screen</span>
       <div class="section">
-        {#each prefs.widgets as id, i (id)}
+        {#each ordered as id, i (id)}
           {const name = $derived(WIDGETS.find(w => w.id === id)?.name ?? id)}
-          <div class="item" animate:flip={movement}><span>{name}</span><span class="acts"><button class="mini" disabled={i === 0} aria-label="Move {name} earlier" onclick={() => earlier(prefs.widgets, i)}><Icon name="up" size="1.1rem" /></button><button class="mini remove" aria-label="Remove {name}" onclick={() => toggle(prefs.widgets, id)}><Icon name="minus" size="1.15rem" /></button></span></div>{/each}
+          <div class="item" animate:flip={movement}><span>{name}</span><span class="acts"><button class="mini" disabled={i === 0} aria-label="Move {name} earlier" onclick={() => moveWidget(i)}><Icon name="up" size="1.1rem" /></button>{#if id !== "trails"}<button class="mini remove" aria-label="Remove {name}" onclick={() => toggle(prefs.widgets, id)}><Icon name="minus" size="1.15rem" /></button>{/if}</span></div>{/each}
       </div>
     </div>
-    {#if prefs.widgets.length < WIDGETS.length}
+    {#if ordered.length < WIDGETS.length}
       <div class="group"><span class="label">More widgets</span>
-        <div class="section">{#each WIDGETS.filter((w) => !prefs.widgets.includes(w.id)) as w (w.id)}<div class="item"><span>{w.name}</span><button class="mini include" aria-label="Add {w.name}" onclick={() => toggle<WidgetId>(prefs.widgets, w.id)}><Icon name="plus" size="1.15rem" /></button></div>{/each}</div>
+        <div class="section">{#each WIDGETS.filter((w) => !ordered.includes(w.id)) as w (w.id)}<div class="item"><span>{w.name}</span><button class="mini include" aria-label="Add {w.name}" onclick={() => toggle<WidgetId>(prefs.widgets, w.id)}><Icon name="plus" size="1.15rem" /></button></div>{/each}</div>
       </div>
     {/if}
   {:else if page === "dock"}

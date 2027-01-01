@@ -23,8 +23,15 @@ export const TINTS: Tint[] = [
   { id: "midnight", name: "Midnight", deep: "#0c1438", light: "#2f4aa0", ink: "#0b1230" },
 ];
 
-export const PATTERNS: { id: string; name: string }[] = [
+export const NATURE = [
   { id: "alpine", name: "Alpine dawn" },
+  { id: "pacific", name: "Pacific dusk" },
+  { id: "cedar", name: "Cedar mist" },
+  { id: "canyon", name: "Painted canyon" },
+  { id: "northern", name: "Northern lights" },
+];
+
+export const PATTERNS = [
   { id: "silk", name: "Silk" },
   { id: "aurora", name: "Aurora" },
   { id: "folds", name: "Folds" },
@@ -45,7 +52,7 @@ export function tintById(id: string | undefined): Tint {
 }
 
 export function patternById(id: string | undefined): string {
-  return PATTERNS.some((p) => p.id === id) ? id! : "folds";
+  return [...NATURE, ...PATTERNS].some((p) => p.id === id) ? id! : "folds";
 }
 
 /** The CSS variables that put an element and everything inside it in one color. */

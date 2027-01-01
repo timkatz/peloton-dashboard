@@ -105,6 +105,10 @@ html {
 }
 /* Folds: cloth lying in a few soft pleats, with no hard edges. */
 .wp-alpine { background: #102f35 url("./lib/alpine.png") center / cover no-repeat; }
+.wp-pacific { background: #102f35 url("./lib/pacific.jpg") center / cover no-repeat; }
+.wp-cedar { background: #102f35 url("./lib/cedar.jpg") center / cover no-repeat; }
+.wp-canyon { background: #102f35 url("./lib/canyon.jpg") center / cover no-repeat; }
+.wp-northern { background: #102f35 url("./lib/northern.jpg") center / cover no-repeat; }
 .wp-folds {
   background:
     var(--grain),

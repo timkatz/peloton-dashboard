@@ -112,7 +112,10 @@ adb uninstall dev.local.workoutdash
 
 ## Everyday use
 
-- **Home screen** shows your timer, progress and labeled app shortcuts. Choose **Alpine dawn** in Wallpaper & Glass for the new background. Existing wallpaper choices stay intact.
+- **Home screen** shows your timer, progress and labeled app shortcuts. Open **Wallpaper & Glass → Nature** for five landscapes. Existing wallpaper choices stay intact.
+- **Arrange shortcuts** by holding a widget or favorite app for half a second while the timer is idle. Drag within its row and release, then tap **Done**. In edit mode, tapping a favorite unpins it. Settings also has move buttons under Widgets and Dock & Apps.
+- **Weather** opens a forecast for your chosen town, with upcoming hours and a seven-day outlook from Open-Meteo. Stride refreshes it every 15 minutes.
+- **Calendar** on the companion shows daily minutes. Select a day to see its workouts, or select it again to see the month.
 - **Scenic routes** opens all five video collections. Search across them by title or resume your last video.
 - **Come back from any app:** tap the floating **Stride** button on the left edge. Drag it up or down to move it.
 - **Leave a video or website:** tap **Close**. Over a video the buttons fade after a few seconds; tap anywhere to bring them back.

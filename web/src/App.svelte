@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Weather from "./Weather.svelte";
+  import { fromAction } from "svelte/attachments";
+  import { arrange } from "./lib/arrange";
   import Count from "./lib/Count.svelte";
   import Activity from "./Activity.svelte";
   import FreeRun from "./FreeRun.svelte";
@@ -67,7 +70,28 @@
   // A workout under way always shows, even when its widget was turned off.
   let widgets = $derived<WidgetId[]>(session.active && !prefs.widgets.includes("start") ? ["start", ...prefs.widgets] : prefs.widgets);
   let weekly = $derived(thisWeek(history.list, today));
-  let cards = $derived(widgets.filter(id => id !== "heart" && id !== "weather"));
+  let cards = $derived([...widgets.filter(id => id !== "heart" && id !== "weather"), ...(widgets.includes("trails") ? [] : ["trails" as const])]);
+  let chips = $derived(widgets.filter(id => id === "heart" || id === "weather"));
+  let forecastOpen = $state(false);
+  let editing = $state(false);
+  let locked = $derived(session.active || ui.away || ui.standby || !!ui.settings || ui.apps || ui.activity || people.choosing || explore || forecastOpen || sharing.active);
+  $effect(() => { if (locked) editing = false; });
+  function layout(ids:string[], dock = false) {
+    return { ids, disabled:locked, editing, dock, edit:() => editing = true,
+      move(from:string,to:string) {
+        if (locked) return;
+        const list:string[] = dock ? [...prefs.dock] : [...prefs.widgets];
+        if (!dock && !list.includes("trails")) list.push("trails");
+        const i = list.indexOf(from), j = list.indexOf(to);
+        if (i < 0 || j < 0 || i === j) return;
+        list.splice(i,1);
+        list.splice(j,0,from);
+        if (dock) prefs.dock = list;
+        else prefs.widgets = list as WidgetId[];
+        save();
+      }
+    };
+  }
   const START = { walk: "Start walk", run: "Start run", workout: "Start workout" };
   let liveStart = $derived(!demo && isTread && !!native.startLiveMetrics && !sharing.active &&
     !sharing.joining && !ui.away && (prefs.mode === "walk" || prefs.mode === "run"));
@@ -101,6 +125,7 @@
       ui.apps = false;
       ui.activity = false;
       people.choosing = false;
+      forecastOpen = false;
       ui.standby = true;
     }
   }, 1000);
@@ -134,16 +159,17 @@
       </div>
     {/if}
     </div>
-    <div class="status">
-      {#if widgets.includes("weather")}
-        <button class="chip glass-edge" onclick={() => ui.settings = "weather"}><Icon name="sun" size="1.35rem" />{weather.temperature !== null ? weather.temperature + "° " + weather.condition : "Weather"}</button>
-      {/if}
-      {#if widgets.includes("heart")}
+    <div class="status" {@attach fromAction(arrange, () => layout(chips))}>
+      {#each chips as chip (chip)}
+      {#if chip === "weather"}
+        <button class="chip glass-edge" onclick={() => { endView(); forecastOpen = true; }}><Icon name="sun" size="1.35rem" />{weather.temperature !== null ? weather.temperature + "° " + (weather.failed ? "Offline" : weather.condition) : "Weather"}</button>
+      {:else}
         <button class="chip glass-edge" onclick={() => ui.settings = "heart"}>
           <span class="pulse"><Icon name="heart" size="1.32rem" /></span>
           {pulse.state === "live" && pulse.bpm ? pulse.bpm + " bpm" : pulse.state === "off" ? "Heart rate" : HEART_WORDS[pulse.state]}
         </button>
       {/if}
+      {/each}
     </div>
     {#if sound.open}
       <div class="playing glass-edge">
@@ -165,7 +191,14 @@
     <button class="me" aria-label="{me().name}. Change person" disabled={session.active} onclick={() => (people.choosing = true)}><Avatar person={me()} size="3.25rem" /></button>
   </header>
 
-  <section class="widgets" aria-label="Workout shortcuts">
+  {#if editing}
+    <div class="editor">Drag within a row to move · Tap a favorite to unpin
+      <button onclick={() => ui.settings = "widgets"}>Widgets</button>
+      <button onclick={() => ui.settings = "dock"}>Dock &amp; Apps</button>
+      <button onclick={() => editing = false}>Done</button>
+    </div>
+  {/if}
+  <section {@attach fromAction(arrange, () => layout(cards))} class="widgets" aria-label="Workout shortcuts">
     {#each cards as id (id)}
       {#if id === "start"}
         {#if session.active}
@@ -237,8 +270,7 @@
           <span class="number">{clock.now.getDate()}</span>
           <span class="tile-state">{clock.now.toLocaleDateString(undefined, { month: "long" })}</span>
         </div>
-      {/if}
-    {/each}
+      {:else if id === "trails"}
     <button class="tile trails" onclick={() => { librarySearch = ""; explore = true; }}>
       <span class="heading">Scenic routes <span>↗</span></span>
       <span class="sub">{GROUPS.reduce((n,g) => n + g.videos.length, 0)} videos · {GROUPS.length} collections</span>
@@ -251,6 +283,8 @@
         <circle cx="301" cy="32" r="6" fill="#ffe39b" />
       </svg>
     </button>
+      {/if}
+    {/each}
   </section>
 
   {#if explore}
@@ -282,8 +316,12 @@
   {/if}
 
   <footer>
-    <div class="dock glass-edge">
-      {#each docked as id (id)}<button aria-label={nameOf(id)} onclick={() => open(id)}><AppIcon {id} /><span>{nameOf(id)}</span></button>{/each}
+    <div class="dock glass-edge" {@attach fromAction(arrange, () => layout(docked,true))}>
+      {#each docked as id (id)}<button class={{unpin:editing}} aria-label={editing ? "Unpin "+nameOf(id) : nameOf(id)} onclick={() => {
+        if (!editing) return open(id);
+        prefs.dock = prefs.dock.filter(app => app !== id);
+        save();
+      }}><AppIcon {id} /><span>{nameOf(id)}</span></button>{/each}
       <i></i>
       <button aria-label="Activity" onclick={() => ui.activity = true}><span class="activity-icon"><Icon name="calendar" size="2rem" /></span><span>Activity</span></button>
       <button aria-label="All apps" onclick={() => (ui.apps = true)}><AppIcon id="all" /><span>All apps</span></button>
@@ -305,6 +343,7 @@
     <FreeRun {pulse} {tread} {seconds} {bar} {toggleBar} pause={toggleTimer} close={() => (details = false)} lap={markLap} />
   {/if}
   {#if ui.finish}<Finish {pulse} />{/if}
+  {#if forecastOpen && !ui.settings}<Weather close={() => forecastOpen = false} />{/if}
   {#if ui.settings}<Settings {apps} {pulse} />{/if}
   {#if people.choosing}<People />{/if}
   {#if ui.standby}
@@ -315,6 +354,15 @@
 </div>
 
 <style>
+  .editor { display:flex;align-items:center;gap:.7rem;align-self:center;background:#071d28df;padding:.5rem .5rem .5rem 1.3rem;border-radius:3rem; }
+  .editor button { padding:.8rem 1rem;background:#ffffff24;border-radius:2rem; }
+  .editor button:last-child { background:white;color:#143431; }
+  .unpin { position:relative; }
+  .unpin::before {content:"×";position:absolute;left:0;top:-.4rem;border-radius:50%;width:1.55rem;line-height:1.55rem;font-size:1.3rem;color:#162728;background:white;z-index:1}
+  .screen :global(.moving) {scroll-snap-type:none;cursor:grabbing}
+  .screen :global(.lift) {position:relative;z-index:2;opacity:.82;transition:none!important;outline:2px solid white}
+  .screen :global(.drop) {outline:3px solid #76ffd1;outline-offset:-3px}
+
   .sharing { align-self: center; white-space: nowrap; padding: .8rem 1.15rem; border-radius: 2rem; display: flex; align-items: center; gap: .65rem; background: #451223; border: 1px solid #ff8a98; font-variant-numeric: tabular-nums; box-shadow: 0 .3rem 1rem #0005; }
   .sharing.above { position: absolute; z-index: 8; top: 1.5rem; left: 50%; transform: translateX(-50%); }
   .sharing i { width: .7rem; height: .7rem; border-radius: 50%; background: #ff7082; }

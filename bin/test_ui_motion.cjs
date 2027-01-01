@@ -169,6 +169,12 @@ async function test() {
     await page.getByRole("button", { name: /Start walk/ }).click();
     const run = page.locator(".run");
     const values = run.locator(".stats b");
+    await page.evaluate(() => { window.primary = { mph: 3.4, grade: 4.5, miles: .87 }; });
+    await run.locator(".speed b").filter({hasText:"3.4"}).waitFor();
+    assert.deepEqual((await values.allTextContents()).slice(1), ["0.87","3.4","4.5"]);
+    await shot("gauges");
+    await page.evaluate(() => { window.primary = {}; });
+    await run.getByText(/No current readings/).waitFor();
     await run.getByText("Listen to relay").click();
     await run.getByText(/Relay connected/).waitFor();
     await page.evaluate(() => Object.assign(window.relay, { speed: 3, incline: 6, ageMs: 800 }));
