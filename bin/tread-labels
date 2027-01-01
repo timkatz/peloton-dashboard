@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Stationary, operator-approved inspection only. No screenshots or raw UI output.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source ./.env
+: "${TREAD_ADB:?Configure the Tread in .env}"
+adb_bin=${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}/platform-tools/adb
+if [[ ! -x $adb_bin ]]; then adb_bin=$(command -v adb); fi
+read_tread() { "$adb_bin" -s "$TREAD_ADB" "$@" 2>/dev/null; }
+just_run() {
+    read_tread shell dumpsys window | grep -F 'mCurrentFocus=' |
+        grep -F ' com.peloton.activity/com.onepeloton.freestyle.consolidated.activity.FreestyleWorkoutActivity}' >/dev/null
+}
+
+# Require the workout screen both before and after. Nothing is written to disk.
+while (( SECONDS < 45 )); do
+    if just_run; then
+        report=$(read_tread exec-out uiautomator dump /dev/tty | python3 -B bin/tread_layout.py)
+        if just_run; then printf '%s\n' "$report"; exit 0; fi
+        echo "Screen changed. Discarded." >&2
+        exit 1
+    fi
+    sleep 1
+done
+echo "Just Run was not foreground. No screen read." >&2
+exit 1

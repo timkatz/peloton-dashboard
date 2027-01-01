@@ -64,7 +64,7 @@
     -webkit-backdrop-filter: var(--material-blur);
     box-shadow: inset 0 0 0 1px var(--hairline), inset 0 1px 0 rgba(255, 255, 255, 0.1), var(--panel-shadow);
     color: #fff;
-    animation: panel-in 380ms var(--ease-out);
+    animation: panel-in 280ms var(--ease-out);
   }
   .sheet.wide {
     width: min(68rem, calc(100% - 2rem));
@@ -122,31 +122,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-  }
-  .sheet :global(.segments:not(.live-preview *)) {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    gap: 2px;
-    padding: 2px;
-    border-radius: 0.75rem;
-    background: var(--fill);
-  }
-  .sheet :global(.segments button:not(.live-preview *)) {
-    min-height: 2.375rem;
-    padding: 0.2rem 0.5rem;
-    border-radius: 0.62rem;
-    background: none;
-    font-size: 0.9rem;
-    font-weight: 600;
-    line-height: 1.15;
-    color: rgba(255, 255, 255, 0.92);
-    transition: background 160ms ease;
-  }
-  .sheet :global(.segments button[aria-pressed="true"]:not(.live-preview *)) {
-    background: var(--fill-selected);
-    color: #fff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
   .sheet :global(input[type="text"]:not(.live-preview *)) {
     height: 2.5rem;

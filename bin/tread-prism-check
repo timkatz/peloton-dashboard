@@ -1,0 +1,4 @@
+#!/bin/sh
+# Kept for stale scripts. Never source device settings or invoke Android tools.
+echo "Live Diagnostics checks are retired. Use bin/simulate-tread for offline data." >&2
+exit 1

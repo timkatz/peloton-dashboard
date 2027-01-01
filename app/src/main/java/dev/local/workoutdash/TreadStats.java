@@ -7,27 +7,64 @@ final class TreadStats {
     static final String PACKAGE = "com.onepeloton.workoutservices.app";
     static final int VERSION = 1041598;
     static final String MAP = "metrics_tread_map";
-    private static final long FRESH_MS = 5000;
+    static final long FRESH_MS = 5000;
 
-    private long session, last = -1;
-    private boolean running, partial;
+    private long session, last = -1, segmentStart;
+    private boolean running, partial, baseline;
     private double speed, grade, previous, miles, peakSpeed, peakGrade;
     private int count;
+    private boolean automatic, bar;
+    private long activeMs, anchor = -1, lastAdvance = -1, barBase;
+    private static final long AUTO_TIMEOUT = 120_000;
 
-    synchronized void record(long id, boolean on, boolean restored) {
+    synchronized void record(long id, boolean on, boolean restored, long now) {
         if (id != session) {
             session = id;
+            automatic = bar = false;
+            activeMs = 0;
             miles = peakSpeed = peakGrade = count = 0;
             partial = restored;
+            running = false;
             last = -1;
         }
-        running = id > 0 && on;
-        if (!running) last = -1;
+        boolean next = id > 0 && on;
+        if (next && !running) {
+            segmentStart = now;
+            anchor = lastAdvance = -1;
+        }
+        if (running && !next && overdue(now)) partial = true;
+        running = next;
+        if (!running) {
+            last = -1;
+            bar = false;
+        }
+    }
+
+    synchronized void recordAutomatic(long id, boolean on, long saved, boolean restored, long now) {
+        boolean starting = id != session;
+        record(id, on, restored, now);
+        automatic = id > 0;
+        if (starting && restored) activeMs = Math.max(0, saved);
+    }
+
+    private boolean expired(long now) {
+        return automatic && running && now - Math.max(segmentStart, lastAdvance) >= AUTO_TIMEOUT;
+    }
+
+    private String autoState(long now) {
+        if (!running) return "paused";
+        if (expired(now)) return "expired";
+        if (anchor >= 0 && isFresh(now) && lastAdvance >= anchor && now - lastAdvance <= FRESH_MS) return "recording";
+        return activeMs == 0 ? "waiting" : "paused";
+    }
+
+    private boolean overdue(long now) {
+        return now - (last < 0 ? segmentStart : last) > FRESH_MS;
     }
 
     synchronized void disconnected() {
         if (running && count > 0) partial = true;
-        last = -1;
+        anchor = last = -1;
     }
 
     private static double number(Object value) {
@@ -38,35 +75,150 @@ final class TreadStats {
         return metric instanceof Map ? number(((Map<?, ?>) metric).get("current")) : Double.NaN;
     }
 
-    synchronized void sample(Object payload, long now) {
-        if (!running || !(payload instanceof Map)) return;
-        Map<?, ?> fields = (Map<?, ?>) payload;
-        double mph = current(fields.get("speed")), incline = current(fields.get("incline"));
+    static final class Reading {
+        final double mph, grade, distance;
+        Reading(double mph, double grade, double distance) {
+            this.mph = mph;
+            this.grade = grade;
+            this.distance = distance;
+        }
+    }
+
+    // One decoder for the passive preview and the workout recorder. A missing
+    // value is NaN internally. A present but invalid value rejects the packet.
+    static Reading decode(Object payload) {
+        if (!(payload instanceof Map<?, ?> fields)) return null;
+        // Workout Services 1041598 puts the setpoint in speed.current outside
+        // manual mode. Only the paired records keep sensor and target separate.
+        double mph = current(fields.get("targetSpeed"));
+        double incline = current(fields.get("targetIncline"));
+        boolean hasDistance = fields.containsKey("distance");
         double distance = number(fields.get("distance"));
-        // Reject implausible packets as a whole. Never substitute a target or infer key state.
-        if (!(mph >= 0 && mph <= 20 && incline >= 0 && incline <= 25 && distance >= 0 && distance <= 1000)) return;
-        if (last >= 0) {
+        boolean hasSpeed = fields.containsKey("targetSpeed");
+        boolean hasGrade = fields.containsKey("targetIncline");
+        // A missing record is different from a malformed or target-only record.
+        if ((!hasSpeed && !hasGrade)
+                || (hasSpeed && !(mph >= 0 && mph <= 20))
+                || (hasGrade && !(incline >= 0 && incline <= 25))
+                || (hasDistance && !(distance >= 0 && distance <= 1000))) return null;
+        return new Reading(mph, incline, distance);
+    }
+
+    boolean sample(Object payload, long now) {
+        return accept(decode(payload), now);
+    }
+
+    /** True only when the running timer accepted a current pair for display. */
+    synchronized boolean accept(Reading reading, long now) {
+        if (!running || expired(now) || now < segmentStart || now < last) return false;
+        if (reading == null) {
+            disconnected();
+            return false;
+        }
+        // A pair without a counter can update the live tiles only. Never
+        // estimate mileage from speed or carry the baseline across the gap.
+        double priorSpeed = speed, priorGrade = grade;
+        speed = reading.mph;
+        grade = reading.grade;
+        if (!Double.isFinite(speed) || !Double.isFinite(grade)) {
+            // Display one current field, never combine it with a previous
+            // observation or let it contribute to distance and peaks.
+            last = now;
+            baseline = false;
+            anchor = -1;
+            partial = true;
+            return false;
+        }
+        double distance = reading.distance;
+        boolean hasDistance = Double.isFinite(distance);
+        if (automatic) {
+            // Only commit continuous intervals bracketed by advancing counters.
+            // A rounded counter can repeat, so hold time provisionally for up
+            // to a minute. Never infer movement from a repeated speed alone.
             long gap = now - last;
-            if (gap < 0) return;
+            double delta = distance - previous;
+            boolean reset = last < 0 || !baseline || overdue(now) || delta < 0
+                || delta > 0.011 + 20 * gap / 3600000.0 || (anchor >= 0 && now - anchor > 60_000);
+            if (!hasDistance || (reset && count > 0 && last >= 0)) partial = true;
+            if (!hasDistance || speed <= 0) anchor = -1;
+            else if (reset || anchor < 0) anchor = now;
+            else if (delta > 0 && gap > 0) {
+                activeMs += now - anchor;
+                anchor = lastAdvance = now;
+                miles += delta;
+                peakSpeed = Math.max(peakSpeed, Math.max(speed, priorSpeed));
+                peakGrade = Math.max(peakGrade, Math.max(grade, priorGrade));
+                count++;
+            }
+            previous = distance;
+            baseline = hasDistance;
+            last = now;
+            return true;
+        }
+        if (!hasDistance || overdue(now)) partial = true;
+        else if (last >= 0 && baseline) {
+            long gap = now - last;
             double delta = distance - previous;
             // Allow for counters rounded to hundredths. Never bridge a dropout or counter reset.
-            if (gap > FRESH_MS || delta < 0 || delta > 0.011 + 20 * gap / 3600000.0) partial = true;
+            if (delta < 0 || delta > 0.011 + 20 * gap / 3600000.0) partial = true;
             else miles += delta;
         }
-        previous = distance;
         last = now;
-        speed = mph;
-        grade = incline;
-        peakSpeed = Math.max(peakSpeed, mph);
-        peakGrade = Math.max(peakGrade, incline);
+        baseline = hasDistance;
+        if (!hasDistance) return true;
+        previous = distance;
+        peakSpeed = Math.max(peakSpeed, speed);
+        peakGrade = Math.max(peakGrade, grade);
         count++;
+        return true;
+    }
+
+    private boolean isFresh(long now) {
+        return last >= 0 && now >= last && now - last <= FRESH_MS;
+    }
+
+    // Take an atomic copy so the preview cannot pair fields from different packets.
+    static final class Current {
+        final long received;
+        final double speed, grade;
+        Current(long received, double speed, double grade) {
+            this.received = received;
+            this.speed = speed;
+            this.grade = grade;
+        }
+    }
+
+    synchronized Current current(long now) {
+        return running && !expired(now) && isFresh(now) ? new Current(last, speed, grade) : null;
+    }
+
+    synchronized void showBar(long id, boolean show, long elapsed, long now) {
+        if (id != session) return;
+        bar = show && running;
+        barBase = Math.max(0, elapsed) - now;
+    }
+
+    synchronized String readout(long now, boolean compact) {
+        if (!bar || !running || expired(now)) return "";
+        Current sample = current(now);
+        long seconds = (automatic ? activeMs : barBase + now) / 1000;
+        String time = String.format(java.util.Locale.US, "%02d:%02d", seconds / 60, seconds % 60);
+        String label = automatic && !"recording".equals(autoState(now)) ? "Auto waiting" : time;
+        if (sample == null) return compact ? label : label + "   ·   No readings";
+        String mph = Double.isFinite(sample.speed) ? String.format(java.util.Locale.US, "%.1f", sample.speed) : "—";
+        String incline = Double.isFinite(sample.grade) ? String.format(java.util.Locale.US, "%.1f", sample.grade) : "—";
+        String pair = mph + " mph   " + incline + "%";
+        return compact ? pair : label + "   ·   " + pair + " incline";
     }
 
     synchronized String snapshot(long now) {
-        if (count == 0) return "{}";
-        boolean fresh = last >= 0 && now >= last && now - last <= FRESH_MS;
-        return "{\"miles\":" + miles + ",\"peak_mph\":" + peakSpeed + ",\"peak_grade\":" + peakGrade
-            + ",\"partial\":" + (partial || (running && !fresh))
-            + (fresh ? ",\"mph\":" + speed + ",\"grade\":" + grade : "") + "}";
+        boolean fresh = isFresh(now) && !expired(now);
+        if (!automatic && count == 0 && !fresh) return "{}";
+        String progress = automatic ? "\"autoMs\":" + activeMs + ",\"autoState\":\"" + autoState(now) + "\"," : "";
+        String totals = count == 0 ? "" : "\"miles\":" + miles + ",\"peak_mph\":" + peakSpeed
+            + ",\"peak_grade\":" + peakGrade + ",";
+        return "{" + progress + totals + "\"partial\":" + (partial || (running && !fresh))
+            + (fresh && Double.isFinite(speed) ? ",\"mph\":" + speed : "")
+            + (fresh && Double.isFinite(grade) ? ",\"grade\":" + grade : "") + "}";
     }
 }

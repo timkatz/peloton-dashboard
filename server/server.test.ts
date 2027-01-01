@@ -3,12 +3,13 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { empty, merge, parse, type Shared } from "../shared/sync";
 import { open } from "./db";
+import { viewKeys, viewCode, openFrame, sealFrame } from "../shared/view";
 
 const dir = mkdtempSync(`${process.env.TMPDIR ?? "/tmp"}/companion-`);
 const PAGE = "http://127.0.0.1:18787", TABLET = "http://127.0.0.1:18788";
 let server: ReturnType<typeof Bun.spawn>;
 async function begin() {
-  server = Bun.spawn(["bun", `${import.meta.dir}/index.ts`], { env: { ...process.env, DATA_DIR: dir, PORT: "18787", TABLET_PORT: "18788" }, stdout: "ignore", stderr: "ignore" });
+  server = Bun.spawn(["bun", "--no-env-file", `${import.meta.dir}/index.ts`], { env: { ...process.env, STRIDE_LOOPBACK_ONLY: "1", BACKUP_DIR: dir + "/backups", DATA_DIR: dir, PORT: "18787", TABLET_PORT: "18788" }, stdout: "ignore", stderr: "ignore" });
   for (let i = 0; i < 50; i++) { if (await fetch(`${PAGE}/healthz`).then((r) => r.ok, () => false)) return; await Bun.sleep(50); }
   throw new Error("did not start");
 }
@@ -128,4 +129,37 @@ test("Tread observations survive tablet sync and SQLite with edited miles", () =
   db.add(parse({ ...one, workouts: [recorded] }));
   expect(db.all().workouts).toEqual([recorded]);
   db.close();
+});
+
+test("a session needs a paired sender, explicit code and private viewer token", async () => {
+  const { code } = await (await post(PAGE + "/api/code", {})).json();
+  const { key } = await (await post(TABLET + "/pair", { code, name: "Synthetic tablet" })).json();
+  const { tablets } = await (await fetch(PAGE + "/api/all")).json();
+  const tablet = tablets.find((t: {name: string}) => t.name === "Synthetic tablet").id;
+  const browser = await viewKeys(), sender = await viewKeys();
+  const request = { tablet, publicKey: browser.publicKey };
+  const { viewer } = await (await post(PAGE + "/api/view/request", request)).json();
+  expect(viewer).toBeTruthy();
+  expect((await post(PAGE + "/api/view/request", request)).status).toBe(409);
+  const join = { code: await viewCode(browser.publicKey), publicKey: sender.publicKey };
+  expect((await post(TABLET + "/view/join", join)).status).toBe(401);
+  expect((await post(TABLET + "/view/join", { ...join, code: "wrong" }, key)).status).toBe(410);
+  const { writer, publicKey } = await (await post(TABLET + "/view/join", join, key)).json();
+  expect(publicKey).toBe(browser.publicKey);
+  expect((await post(TABLET + "/view/join", join, key)).status).toBe(410);
+  const frame = await sealFrame(await sender.shared(publicKey), btoa("synthetic image"));
+  expect((await post(TABLET + "/view/frame", { frame }, key)).status).toBe(410);
+  expect((await post(TABLET + "/view/frame", { writer, frame }, key)).status).toBe(200);
+  expect((await post(PAGE + "/api/view/poll", { tablet, viewer: writer })).status).toBe(410);
+  expect((await post(PAGE + "/api/view/poll", { tablet, viewer: join.code })).status).toBe(410);
+  const response = await post(PAGE + "/api/view/poll", { tablet, viewer });
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const latest = await response.json();
+  expect(latest.writer).toBeUndefined();
+  expect(await (await openFrame(await browser.shared(latest.publicKey), latest.frame)).text()).toBe("synthetic image");
+  const all = await (await fetch(PAGE + "/api/all")).text();
+  for (const x of [viewer, writer, frame, sender.publicKey, browser.publicKey]) expect(all).not.toContain(x);
+  await post(PAGE + "/api/forget", { id: tablet });
+  expect((await post(PAGE + "/api/view/poll", { tablet, viewer })).status).toBe(410);
+  expect((await post(TABLET + "/view/frame", { writer, frame }, key)).status).toBe(401);
 });

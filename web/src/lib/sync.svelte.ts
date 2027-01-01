@@ -18,6 +18,20 @@ const post = (url: string, key: string, body: unknown) => new Promise<{ status: 
   native.post(id, url, key, JSON.stringify(body));
 });
 
+export async function keyboardPost(action: "request" | "poll" | "end", message: object) {
+  if (!companion.key || !companion.url || demo) throw new Error("Not paired");
+  const { status, text } = await post(companion.url + "/keyboard/" + action, companion.key, message);
+  if (status !== 200) throw new Error("Expired request");
+  return JSON.parse(text) as { id?: string; letter?: import("../../../shared/keyboard").Letter };
+}
+
+export async function dashboardView(action: "join" | "frame" | "end", message: object) {
+  if (!companion.key || !companion.url || demo) throw new Error("Not paired");
+  const { status, text } = await post(companion.url + "/view/" + action, companion.key, message);
+  if (status !== 200) throw new Error("View ended");
+  return JSON.parse(text) as { writer?: string; publicKey?: string };
+}
+
 // What each person looked like when last in step, to notice a change and when it happened.
 type Seen = Record<string, { sig: string; at: number }>;
 const sigOf = (p: Omit<SyncPerson, "at">) => JSON.stringify([p.name, p.avatar ?? "", p.photo ?? "", p.goal, p.streak]);

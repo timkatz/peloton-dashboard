@@ -93,7 +93,7 @@ This builds the app, installs it, turns on its floating **Stride** button, and o
 2. Tap the gray **Settings** icon at the end of the dock.
 3. Choose your wallpaper, your town for the weather, and your heart rate band.
 
-Then stand on the side rails, start the belt at its slowest speed, and check that the speed knob, the stop button and the safety key all still work with the dashboard open.
+Use the [offline Tread simulator](#offline-tread-simulator) for development. If a Tread moves unexpectedly, keep it unplugged and out of service pending professional inspection.
 
 ### Without the cable
 
@@ -129,13 +129,238 @@ Profiles have no passcode, and Audible, Spotify and Peloton stay signed in to on
 
 Tap the goal or streak widget to see the graphs and every past workout. Set your weekly minutes in **Settings > Goals & Streaks**, and choose whether a streak counts days in a row or weeks that reached the goal.
 
-- It counts only workouts recorded with this dashboard. It cannot see your Peloton history.
-- Minutes come from the dashboard timer. An experimental Tread listener can fill in observed miles and show speed and incline if Peloton supplies readings. The initial Just Run test produced no readings. Expect to enter distance manually. You can always enter miles manually. See [Tread notes](docs/devices/tread.md).
+- Activity includes Stride workouts and Peloton history imported through the companion.
+- Minutes come from the dashboard timer. Just Run alone did not supply a passive feed. Verify distance at Finish.
+
+### Live workout readings (experimental)
+
+On PLTN-TTR01 with Workout Services 1041598, **Start walk** and **Start run**
+request live metrics when the tile says **Timer + live metrics**. Start while
+stopped with no Peloton workout open. This resets Peloton’s metrics timer.
+Choose **Timer only** to skip the request. Auto record, restoring a timer,
+resuming and marking a lap never trigger a new request. Workout details
+still offers a manual retry.
+The app waits for a quiet connection and declines if already connected.
+Only fresh direct speed contributes to current pace. Distance still depends
+on Peloton’s counter. Check it at Finish.
+
+**End live metrics**, Pause, Finish or leaving the activity releases the
+request. No automatic restart occurs. If another tracker appears or ownership
+is unclear, Stride drops its binding without ending someone else’s tracking.
+An unconfirmed release means Peloton may still be collecting. The standalone
+path is experimental. It cannot establish belt or safety key status.
+
+On a supported Tread, Stride also listens passively for Workout Services updates. During a
+Stride walk or run, **Listen to relay** in workout details also checks
+Peloton’s existing System Plugin feed. Both depend on Peloton publishing
+metrics. Neither starts tracking or a Peloton workout.
+
+Direct readings take priority. A relay message must contain both current
+fields together. Relay numbers have unverified units and are display only.
+Stride omits each ambiguous startup zero independently. A missing field
+cannot contribute to distance or peaks.
+Stride clears them after five seconds without a fresh pair, on disconnect,
+or on an invalid metrics update. The relay disconnects on pause, Finish,
+screen off, loss of window focus or leaving workout details. Returning to
+the screen requires a fresh tap to listen. **Safety key status is unknown** on both feeds.
+Only synthetic tests have shown paired readings on this build.
+
+#### Auto record and floating stats
+
+On the Tread, **Auto record** on the Start tile listens for one workout
+under the selected profile. Stride counts time between fresh positive
+speed readings with incline and an advancing distance counter. Rounded
+counters can make time advance in steps. Gaps, missing fields and resets
+break the interval. Two minutes without progress pauses the session until
+you choose **Resume timer**. While waiting for the first interval, choose
+**Use manual timer** to start timing from now.
+
+**Finish** pauses automatic recording for review. You decide what to save.
+An empty session can be discarded. Heart rate stays visible, but the band
+average includes waiting time, so Stride omits it from automatic entries.
+After a restart, automatic sessions reopen paused with the last saved time.
+Check miles before saving because the distance and peaks live in memory.
+
+In Free Walk or Free Run, **Show Stride stats** puts a readout over
+Stride videos and inside the existing return button in other apps.
+**Hide Stride stats** removes only that readout. Peloton controls its own
+speed and incline bar. The Stride readout uses
+direct readings only. After five seconds without an update, the readout
+falls back to the timer or a waiting message. Pausing or finishing turns it
+off. This feature does not grant overlay permission or start a service
+on Peloton's behalf.
+
+![Auto record in Free Walk with simulated readings](docs/screenshots/auto-record.png)
+
+**Settings → Tablet → Last relay check** summarizes the previous relay
+connection after it closes. It counts messages, readable metric updates,
+usable pairs and connection changes without retaining readings. Starting
+another check or restarting Stride clears the report.
+
+**Settings → Tablet → Last time away from Stride** summarizes the direct
+listener during the most recent background interval. Counts include messages
+received without a Stride timer. They exclude values and app identities.
+The report resets when the activity restarts. An empty interval does not
+establish that the Tread was stationary.
+
+Both reports count Tread messages containing either of two possible
+safety-key field names. Stride never interprets or saves the values.
+The counts cannot establish whether the key is attached.
+
+#### Check direct delivery without reading the screen
+
+With the updated debug build and an existing Android connection,
+`python3 -B bin/just_run_status.py --direct` reads aggregate counts from
+Stride's already-running return button service. It needs neither the
+accessibility reader nor a timer. It does not open an app, activate a
+listener, or connect to the controller. A missing report is inconclusive.
+
+The check reports counts already present when sampling begins, then
+compares three five-second intervals on one direct listener. This keeps an
+early message visible without counting it as a new update. Current debug
+builds count ambiguous speed and incline zeros separately. For each field,
+an unknown source with zero current and zero target can be either an
+initial value or a stationary observation. Stride withholds that field.
+Older debug reports may lack these counts.
+
+The current values come from `targetSpeed.current` and
+`targetIncline.current` inside `metrics_tread_map`. They are already scaled.
+The source label describes changes to the requested setting. Checking
+the label alone cannot establish when the current value was measured.
+The Android test `changingCurrentFieldsThroughAndroidCallback` compares
+synthetic changing values against the preview and recorder, including
+records where current and requested values differ. A stationary hardware
+check confirmed delivery of both fields with ambiguous zeros. During a
+supervised Just Run check,
+a temporary helper with metrics tracking active received changing speed
+and a steady nonzero incline. Separate stationary tests confirmed that
+Stride could request metrics and receive both current fields on repeated
+connections without Just Run. Changing incline and distance accuracy
+remain unverified.
+
+The check uses a single listener throughout the comparison.
+It discards comparisons across reconnects. A pair means that both current
+fields survived validation in the same callback. A counter means that
+the pair also carried distance. Neither proves that the sensor changed.
+Only counts leave the check, with no metric values or key state.
+
+[AfferFree's equipment notes](https://github.com/doudar/AfferFree/blob/main/docs/EQUIPMENT.md)
+describe exclusive access to the live connection. Stride leaves that
+connection with Peloton. Seeing a compatible USB device in Android
+does not give Stride a copy of its measurements.
+
+#### Built-in Prism decoder (experimental)
+
+Stride can decode a complete original Prism status frame locally without
+a separate app. No live source of these frames has been confirmed. The
+existing Workout Services listener checks for optional `packetData` bytes
+and a `packetTime` long in a Tread map. This input format is a test
+assumption, not a documented Workout Services feature. The firmware
+callback that carries raw data is restricted. Stride does not call it,
+open USB or change Peloton services.
+
+In manual workout details, the **Prism** label requires consecutive valid
+frames with advancing timestamps within 500 ms. Only the current speed
+and grade are displayed. Units are provisional. No packet, key state or
+target is saved. Ordinary processed metrics still work independently.
+
+To try the built-in decoder on the public synthetic example, run
+`bin/simulate-tread --prism < tread.bin`. Add `--html` before `--prism`
+for a visual replay. The simulator spaces frames 100 ms apart and leaves
+key state unknown. It accepts only complete, checksummed 256-byte frames
+with the example unit code.
+
+#### Optional AfferFree readings
+
+During a manual walk or run on the supported Tread, tap **Read AfferFree**
+in workout details. Stride checks for an already running
+[AfferFree USB service](https://github.com/doudar/AfferFree/blob/c1a44475b7da1d7d71a008ea595074c30102c9e0/docs/CLIENT.md).
+AfferFree requires exclusive access to the controller. Leave Peloton’s
+connection intact. If Peloton owns the port, expect no AfferFree readings.
+Stride never starts the provider or opens USB.
+
+AfferFree groups reads and controls under one Android permission. Stride
+compiles only the snapshot getter. It checks for a current Tread speed and
+grade pair up to 500 ms old. Direct Workout Services readings take priority,
+then built-in Prism, then AfferFree, then the Peloton relay. AfferFree values are display only.
+They never affect distance, peaks, auto recording or key status. Pause,
+leaving details, losing focus or sharing the dashboard disconnects the reader.
+Tap **Disconnect AfferFree** to end it manually. Only simulated readings
+have been verified. Physical units remain unconfirmed.
+
+### Offline Tread simulator
+
+With JDK 17 or newer, run `bin/simulate-tread --html > replay.html` and open
+`replay.html` locally. Scrub through a synthetic workout with speed, incline,
+distance, pauses and signal loss. The simulated key label is independent of
+the recorder. No tablet or account is needed. For JSON output, run
+`bin/simulate-tread - < bin/tread-demo.txt` with [sample events](bin/tread-demo.txt). Live Sensor Diagnostics checks are retired.
+Replace the first `begin` event with `auto` to test distance-based recording.
+
+The [Prism replay test](bin/test_prism_replay.py) checks the layout of
+[AfferFree’s synthetic example](https://github.com/doudar/AfferFree/blob/c1a44475b7da1d7d71a008ea595074c30102c9e0/examples/tread.bin)
+with locally generated data. It keeps current speed and incline separate
+from targets and uses the key field solely for a simulator label. It has
+no USB connection and cannot verify a physical Tread’s readings.
+
+The [offline callback check](bin/test_prism_callback.py) compares the
+current pair, requested pair and raw key code in a simulated Android
+callback with the status packet it contains. It rejects mismatches and
+repeated or decreasing packet times. The same check passed on all three
+[public idle examples](https://github.com/doudar/grupetto/tree/c055321428d7095622c9e9e678214ab940b282ba/app/src/test/resources/tread).
+They show two representations of one source. They cannot establish physical
+key position or whether Peloton allows Stride to subscribe. The local tests
+generate data without downloading or retaining captures.
+
+### Optional Just Run display reader
+
+This experimental feature is off by default. Android event registration was verified on the Tread. Only simulated screens and announcements have verified the reader’s output. **Settings → Tablet → Android accessibility settings** opens Android's access controls for **Stride Just Run reader**. Accessibility access lets an app read screen content. Stride limits this feature to Peloton's Just Run screen on the supported Tread.
+
+**Settings → Tablet → Just Run reader** shows the display and announcement events Android registered when the reader connected. Stride checks once for an older registration and can refresh its own event subscription. These indicators cannot confirm that Peloton is sending numbers or safety key notices.
+
+With access enabled, **Read Just Run** in workout details opts in for the current timer. The reader waits for Peloton's Just Run screen to open. Stride never opens or starts a Peloton workout. On return, workout details and **Settings → Tablet → Just Run reader** can show a snapshot for up to a minute. The reader needs two clearly labeled values from the same screen. If speed or incline is missing, the other can appear with distance.
+
+When Android provides the number and its description on the same field, Stride checks that any repeated numbers and units agree. **Settings → Tablet → Just Run reader** counts scans, readable screens, screens mentioning both labels and screens with both values. Counts reset when reading stops. Repeated scans can see the same values, so the count does not establish that the numbers are updating.
+
+The Tread display formatter shows requested incline. Speed can also be a target, even when the screen reader calls it “current.” Stride excludes these display values from workout totals. Never use them to determine belt motion or safety-key status.
+
+If Peloton announces safety key removal or reattachment, the reader can show the last notice and its age for up to a minute. Peloton may skip announcements. **Current key status remains unknown.** The reader ignores spoken speed and incline targets.
+
+**Stop reading**, pausing the timer, or opening Finish clears both the display and the notice and ends the opt-in. Resuming requires another opt-in. Stride hides these observations during dashboard sharing and excludes them from workout history and sync. Android accessibility settings let you revoke access completely.
+
+#### Checking delivery without reading the screen (#1, #2)
+
+With an authorized Android connection and the debug build, `python3 -B bin/just_run_status.py`
+queries only Stride's already-running reader. It doesn't start a listener or a workout.
+The flags describe the registration Android returned at connection. While reading
+is off there are no counts. An unavailable report is inconclusive.
+
+The optional `--observe` flag compares three five-second intervals only if
+the reader is already opted in. It ignores counts that predate the first read,
+discards comparisons on opt-out or a detected reset and does not run in the
+background. It cannot detect every restart between reads.
+
+`bin/tread-probe --watch 30` waits up to 30 seconds for Stride's connection
+to Workout Services. Use `bin/tread-probe --watch-both 30` to also check an
+already opted-in Just Run reader. Either a connection or a workout window
+reported by that reader can start the three observation intervals. Neither
+flag activates a listener or captures the screen. Display matches can be
+requested settings even when no measured values arrive.
+
+During an opt-in the report separates display matches from direct Workout Services
+messages. These counts cover the same opt-in period, not necessarily the same
+instant. `directPairs` counts usable current speed and incline in one message.
+`speedDiffers` and `inclineDiffers` count those pairs where the corresponding
+current and requested fields differ. A repeated message can contain old sensor
+data. `keyFields` checks field names only. The report contains no measurements,
+screen text, key values or workout identifiers. Ending the opt-in clears it.
 - Workouts are kept on the tablet, and on the companion if you connect one. Removing the app deletes the tablet's copy.
 
 ### Heart rate bands
 
 The app reads the standard Bluetooth heart rate signal and lets you choose which band is yours. It shows the number, and saves the average and highest with each workout.
+
+Stride checks whether Android is already connected to the selected band before scanning. If the stream goes quiet for 15 seconds, Stride clears the number and retries. Each profile remembers the band's Bluetooth address. If your band changes its address, choose **Settings → Heart rate → Use a different band** and select it again. A matching name alone cannot identify your band.
 
 | Band | What to do |
 | --- | --- |
@@ -181,7 +406,9 @@ Open `http://localhost:8794` on that computer. To connect the Peloton:
 
 **Settings travel both ways.** Wallpaper, glass, screensaver, widgets, dock, weather town, goals and people can be changed on the tablet or in the companion, and the other follows within seconds. Each setting is kept apart and the newest change wins. Bluetooth, heart rate bands and Wi-Fi belong to the tablet and are set there.
 
-**Bring in your Peloton history:** on a computer, sign in at members.onepeloton.com, open your workouts and choose Download Workouts. In the companion, open **Settings > Data & Backups** and choose that file. You see what is in it before anything is saved. Dates, distances, heart rate, output, calories, class names and instructors come along, and adding a newer file later only adds what is new. No Peloton password is asked for. Do this before you cancel a membership, and keep the file.
+**Automatic workout sync** is optional. The [setup guide](docs/peloton-sync.md) explains how to connect an existing Peloton account through a server-side connector. Only completed workouts in the recent history feed are imported. Live Tread telemetry is separate.
+
+**Bring in your Peloton history manually:** on a computer, sign in at members.onepeloton.com, open your workouts and choose Download Workouts. In the companion, open **Settings > Data & Backups** and choose that file. You see what is in it before anything is saved. Dates, distances, heart rate, output, calories, class names and instructors come along, and adding a newer file later only adds what is new. No Peloton password is asked for. Do this before you cancel a membership, and keep the file.
 
 **Your data** is one SQLite file, `data/companion.db`. Once a day the companion makes a checked copy in `data-backups` and keeps the newest 30. Set `COMPANION_BACKUPS` in `.env` to a folder on another disk. To go back to a copy:
 
@@ -195,6 +422,58 @@ docker compose up -d
 A paired tablet adds back any workouts it still has.
 
 Tablets talk to the companion over plain http on your home network. The tablet port answers only to a pairing code or a paired tablet. Without the companion the dashboard works the same, and it catches up when the companion is back.
+
+### Sign in from a phone or computer
+
+| Dock & Apps | Companion keyboard |
+| --- | --- |
+| ![App icons and sign-in options](docs/screenshots/dock-apps.png) | ![Pairing the keyboard for one field](docs/screenshots/companion-keyboard.png) |
+
+Open **Settings → Dock & Apps** in the private HTTPS companion and choose
+**Sign in** beside a service. Check the label under its name. A website
+and an installed app can have separate sessions. Other Stride profiles
+on the same tablet can use a website after you sign in.
+
+- For a **tablet app**, follow the provider's instructions. Use a device
+  link only if that app offers a code. Peloton handles its own sign-in.
+- For a **website**, both Stride builds need the keyboard update. With
+  the Stride timer closed, tap an email, username or password field on
+  the tablet and choose **Keyboard**. Type the displayed 10-digit code
+  into the companion. Check the destination domain and field type before
+  typing. Choose **Send to tablet**, then tap **Insert** on the tablet.
+  Each field needs a new code. Submit the form on the provider's page.
+
+The keyboard accepts one field for up to 90 seconds. Leaving the page
+or changing fields cancels it. It cannot type into another app, system
+prompts, or Tread Lock. Never enter a Tread Lock code. Some providers
+block embedded browsers or use unsupported fields. The keyboard cannot
+override those restrictions. Use the provider's own sign-in options.
+
+Use a trusted browser and private network. The companion encrypts the
+field for the tablet before sending. The relay holds a temporary encrypted
+message, destination domain, field type and pairing metadata in memory.
+It keeps these out of sync, history and backups. The provider and browser
+can still remember the sign-in. The keyboard has been tested with a
+synthetic page and tablet bridge, without a real account.
+
+### View the Stride dashboard over Wi-Fi
+
+This preview needs updated builds of both the companion and Android app. It has
+been tested with a simulated tablet only. Keep the companion on a trusted private
+network. Its web page has no sign-in.
+
+1. In the private HTTPS companion (or localhost), choose **Settings → Tablets →
+   View dashboard** for a paired tablet. The one-time viewing code lasts 90 seconds.
+2. In Stride, **Settings → Companion** accepts that 10-digit viewing code. Only
+   **Share for 2 minutes** starts sharing. Never enter a Tread Lock code here.
+3. **Stop sharing** on the tablet or **End view** in the browser ends the session.
+   Leaving Stride, opening Settings or switching profiles also ends it.
+
+Only the Stride dashboard and its workout details are visible. They can include
+names, photos, location and heart rate. Share only with someone you trust.
+The companion holds the latest encrypted image in memory, outside sync and
+backups. Images update every few seconds and may lag. The viewer cannot send
+taps, operate the machine or tell you whether the belt is safe.
 
 ## Safety rules
 
@@ -223,6 +502,13 @@ docs/     Screenshots and notes on each machine.
 ```
 
 `cd web && bun install && bun run dev` runs the demo in a browser. `?demo`, `?settings=look` and `?standby=flip` open it in a given state. `bun run check` checks types, `bun test` tests the streak and goal math, and `bin/screenshots` retakes the pictures above.
+
+To check dashboard sharing without a device, build both web bundles with
+`cd web && bun run build && bun run companion`. From the repository root, run
+`node bin/test_dashboard_view.cjs` with Playwright, Chromium and JDK 17+ available.
+The test uses a temporary database, a loopback server and synthetic images.
+It also passes a synthetic Java recorder snapshot through Finish and verifies
+that saved history excludes display readings and safety key notices.
 
 ## Releases
 

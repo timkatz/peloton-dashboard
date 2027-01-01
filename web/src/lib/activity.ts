@@ -7,8 +7,14 @@ export const kindOf = (w: { mode: Mode }): Kind => (w.mode === "workout" ? "othe
 export const COLORS: Record<Kind, string> = { walk: "#0a84ff", run: "#e8710a", other: "#199e70" };
 /** What to call it: a class by its title. */
 export const nameOf = (w: Workout) => String(w.more?.title ?? w.more?.kind ?? { walk: "Walk", run: "Run", workout: "Workout" }[w.mode])
-export function treadPeaks(w: Workout) {
-  const { peak_mph, peak_grade } = w.more ?? {};
+export function workoutMetrics(w: Workout) {
+  const { peak_mph, peak_grade, from, mph, incline } = w.more ?? {};
+  if (from === "peloton" && (w.mode === "walk" || w.mode === "run")) {
+    const parts = [];
+    if (typeof mph === "number") parts.push(mph.toFixed(1) + " mph");
+    if (typeof incline === "number") parts.push(incline.toFixed(1) + "%");
+    if (parts.length) return "Avg · " + parts.join(" · ");
+  }
   return typeof peak_mph === "number" && typeof peak_grade === "number"
     ? `Peaks · ${peak_mph.toFixed(1)} mph · ${peak_grade.toFixed(1)}%` : "";
 }

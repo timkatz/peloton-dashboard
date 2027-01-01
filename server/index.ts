@@ -5,6 +5,9 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { parse } from "../shared/sync";
 import { open } from "./db";
+import { KeyboardRelay } from "./keyboard";
+import { ViewRelay } from "./view";
+import { pelotonFeed } from "./peloton";
 
 const DATA = process.env.DATA_DIR ?? "./data";
 const WEB = resolve(process.env.WEB_DIR ?? "./dist-companion");
@@ -12,6 +15,9 @@ const PUBLIC = resolve(import.meta.dir, "public");
 
 mkdirSync(DATA, { recursive: true });
 const db = open(join(DATA, "companion.db"));
+const views = new ViewRelay();
+const keyboard = new KeyboardRelay();
+setInterval(() => { views.sweep(); keyboard.sweep(); }, 1000);
 
 // One copy a day. Put BACKUP_DIR on another disk, so losing one does not lose both.
 const BACKUPS = process.env.BACKUP_DIR ?? join(DATA, "backups");
@@ -26,6 +32,11 @@ function backups() {
 }
 backup();
 setInterval(backup, 60 * 60_000);
+const peloton = pelotonFeed(db, process.env.PELOTON_FEED, process.env.PELOTON_PROFILE, process.env.PELOTON_ACCOUNT_SHA256);
+if (process.env.PELOTON_FEED) {
+  peloton.check();
+  setInterval(peloton.check, 60000).unref();
+}
 
 const hash = (key: string) => new Bun.CryptoHasher("sha256").update(key).digest("hex");
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -43,9 +54,19 @@ async function body(req: Request): Promise<Record<string, unknown>> {
 
 async function page(req: Request): Promise<Response> {
   const { pathname } = new URL(req.url);
+  if (req.method === "POST" && pathname.startsWith("/api/keyboard/")) {
+    return keyboard.browser(pathname.slice("/api/keyboard/".length), await body(req));
+  }
+  if (req.method === "POST" && pathname.startsWith("/api/view/")) {
+    return views.viewer(pathname.slice("/api/view/".length), await body(req),
+      (id) => db.tablets().some((t) => t.id === id));
+  }
   if (pathname === "/healthz") return json({ ok: true });
-  if (pathname === "/api/rev") return json({ rev: db.rev() });
-  if (pathname === "/api/all") return json({ ...db.all(), tablets: db.tablets(), address: process.env.TABLET_ADDRESS || null, backups: backups() });
+  if (pathname === "/api/rev") {
+    const status = peloton.status();
+    return json({ rev: status ? [db.rev(), status.last, status.trouble].join("-") : db.rev() });
+  }
+  if (pathname === "/api/all") return json({ ...db.all(), tablets: db.tablets(), address: process.env.TABLET_ADDRESS || null, backups: backups(), peloton: peloton.status() });
   if (pathname === "/api/export.csv") {
     // A name that begins like a formula must not run as one in a spreadsheet.
     const cell = (v: unknown) => `"${String(v ?? "").replace(/^([=+\-@\t])/, "'$1").replaceAll('"', '""')}"`;
@@ -66,6 +87,8 @@ async function page(req: Request): Promise<Response> {
   if (req.method === "POST" && pathname === "/api/forget") {
     const { id } = await body(req);
     db.forget(String(id));
+    views.forget(String(id));
+    keyboard.forget(String(id));
     return json({ ok: true });
   }
   if (req.method !== "GET") return json({ error: "not found" }, 404);
@@ -95,10 +118,19 @@ async function tablet(req: Request): Promise<Response> {
     db.addTablet(typeof name === "string" ? name.slice(0, 40) : "Tablet", hash(key));
     return json({ key });
   }
-  if (pathname === "/sync" || pathname === "/rev") {
+  if (pathname === "/sync" || pathname === "/rev" || pathname.startsWith("/view/") || pathname.startsWith("/keyboard/")) {
     const key = req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
     const from = key && db.tabletFor(hash(key));
     if (!from) return json({ error: "not paired" }, 401);
+    if (pathname.startsWith("/keyboard/")) {
+      return keyboard.tablet(pathname.slice("/keyboard/".length), from.id, await body(req),
+        () => db.tabletFor(hash(key))?.id === from.id);
+    }
+    if (pathname.startsWith("/view/")) {
+      const message = await body(req);
+      if (db.tabletFor(hash(key))?.id !== from.id) return json({ error: "not paired" }, 401);
+      return views.tablet(pathname.slice("/view/".length), from.id, message);
+    }
     if (Date.now() - from.seen > 60_000 || pathname === "/sync") db.saw(from.id);
     if (pathname === "/rev") return json({ rev: db.rev() });
     db.add(parse(await body(req)));
@@ -108,8 +140,13 @@ async function tablet(req: Request): Promise<Response> {
 }
 
 const guard = (handle: (req: Request) => Promise<Response>) => (req: Request) =>
-  handle(req).catch((e) => { console.error(new URL(req.url).pathname, e instanceof Error ? e.message : e); return json({ error: "bad request" }, 400); });
-const common = { hostname: "0.0.0.0", maxRequestBodySize: 16 * 1024 * 1024 };
+  handle(req).catch((e) => {
+    // Malformed JSON errors may quote parts of the request. Keep viewing data out of logs.
+    const path = new URL(req.url).pathname;
+    if (!/^\/(api\/)?(view|keyboard)\//.test(path)) console.error(path, e instanceof Error ? e.message : e);
+    return json({ error: "bad request" }, 400);
+  });
+const common = { hostname: process.env.STRIDE_LOOPBACK_ONLY === "1" ? "127.0.0.1" : "0.0.0.0", maxRequestBodySize: 16 * 1024 * 1024 };
 const a = Bun.serve({ ...common, port: Number(process.env.PORT ?? 8787), fetch: guard(page) });
 const b = Bun.serve({ ...common, port: Number(process.env.TABLET_PORT ?? 8788), fetch: guard(tablet) });
 console.log(`page on ${a.port}, tablets on ${b.port}`);

@@ -41,6 +41,8 @@ final class SidePlayer {
     interface Host {
         /** The panel opened or closed, or the small player appeared or went. */
         void changed();
+        void keyboard(WebView page, String site);
+        void leaving(WebView page);
         /** Whether a video or website is showing. The home page draws its own small player. */
         boolean covered();
     }
@@ -95,6 +97,7 @@ final class SidePlayer {
     /** Slid aside rather than hidden, because a hidden web page may stop playing. */
     void hide() {
         if (!open) return;
+        host.leaving(web);
         open = false;
         panel.animate().translationX(panel.getWidth() + dp(40)).setDuration(280);
         scrim.animate().alpha(0f).setDuration(250).withEndAction(() -> { if (!open && scrim != null) scrim.setVisibility(View.GONE); });
@@ -107,6 +110,7 @@ final class SidePlayer {
     void close() {
         ui.removeCallbacksAndMessages(null);
         if (web == null) return;
+        host.leaving(web);
         root.removeView(scrim);
         root.removeView(panel);
         root.removeView(pill);
@@ -139,6 +143,7 @@ final class SidePlayer {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(dp(22), dp(8), dp(10), dp(8));
         head.addView(text(spotify() ? "Spotify" : "Audible", 20, true), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(key("Keyboard", 0, x -> host.keyboard(web, spotify() ? "spotify" : "audible")));
         head.addView(key("Stop", 0x3D787880, x -> close()));
         LinearLayout.LayoutParams g = new LinearLayout.LayoutParams(-2, -2);
         g.leftMargin = dp(8);
@@ -166,6 +171,7 @@ final class SidePlayer {
             }
         });
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView w, String url, Bitmap icon) { host.leaving(w); }
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
                 return !"https".equals(r.getUrl().getScheme());
             }

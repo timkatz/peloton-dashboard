@@ -61,6 +61,12 @@ public class MainActivity extends Activity {
     private static final Set<String> HIDDEN = new HashSet<>(Arrays.asList(
         "com.leanbitlab.ltvL", "com.android.traceur", "com.android.webview", "com.android.webview.devtools"));
 
+    // A synced shortcut can outlive the app picker. Apply the same exclusions at launch.
+    static boolean allowedApp(String id, String self) {
+        return id != null && !id.isEmpty() && !id.equals(self) && !id.startsWith("com.onepeloton.")
+            && !HIDDEN.contains(id);
+    }
+
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private HeartRate heart;
@@ -74,15 +80,51 @@ public class MainActivity extends Activity {
     private String playing;
     private boolean muted = true;
     private SidePlayer side;
+    private CompanionKeyboard keyboard;
     private MachineStats machine;
+    private long manualSession, lastLiveStart;
+
+    private void manualTimer(long id) {
+        if (id != manualSession || id == 0) machine.standalone.close();
+        manualSession = id;
+    }
+
+    private boolean canCollect(long id) {
+        return id > 0 && manualSession == id && dashboardVisible() && shareUntil == 0;
+    }
+    private TextView videoStats;
+    private final Runnable updateBar = new Runnable() {
+        @Override public void run() {
+            long now = android.os.SystemClock.elapsedRealtime();
+            String value = machine.stats.readout(now, false);
+            if (videoStats != null) {
+                videoStats.setText(value);
+                videoStats.setVisibility(value.isEmpty() || side.isOpen() ? View.GONE : View.VISIBLE);
+            }
+            ReturnButtonService.setReadout(machine.stats.readout(now, true));
+            if (!value.isEmpty()) ui.postDelayed(this, 500);
+        }
+    };
+
+    private void refreshBar() {
+        ui.removeCallbacks(updateBar);
+        updateBar.run();
+    }
+    private LivePlugin plugin;
+    private AfferFreeReader affer;
     private PhotoPicker photos;
     private final ExecutorService net = Executors.newSingleThreadExecutor();
+    private final ExecutorService frames = Executors.newSingleThreadExecutor();
+    private int viewGeneration;
+    private long shareUntil;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("dash", MODE_PRIVATE);
         heart = new HeartRate(getApplicationContext(), prefs);
         machine = new MachineStats(getApplicationContext());
+        affer = new AfferFreeReader(getApplicationContext());
+        plugin = new LivePlugin(getApplicationContext());
         photos = new PhotoPicker(this);
         headphones = new Headphones(getApplicationContext());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -91,13 +133,17 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         side = new SidePlayer(this, root, new SidePlayer.Host() {
             @Override public void changed() {
+                if (side.isOpen() && web != null) keyboard.leaving(web);
                 if (dash != null) away(side.isOpen() || videoPage != null);
                 if (playing != null) controls(true);
             }
+            @Override public void keyboard(WebView page, String site) { keyboard.begin(page, site); }
+            @Override public void leaving(WebView page) { keyboard.leaving(page); }
             @Override public boolean covered() { return videoPage != null; }
         });
         root.setBackgroundColor(Color.BLACK);
         root.addView(home());
+        keyboard = new CompanionKeyboard(this, root, dash);
         setContentView(root);
     }
 
@@ -174,11 +220,102 @@ public class MainActivity extends Activity {
     }
 
     private void away(boolean away) {
+        if (away) {
+            plugin.hide();
+            affer.stop();
+            endDashboardShare();
+        }
         if (dash != null) dash.evaluateJavascript("window.dashAway&&dashAway(" + away + ")", null);
+    }
+
+    private boolean dashboardVisible() {
+        return dash != null && dash.isShown() && hasWindowFocus() && videoPage == null
+            && !side.isOpen() && (HOME + "/index.html").equals(dash.getUrl())
+            && !getSystemService(android.app.KeyguardManager.class).isKeyguardLocked();
+    }
+
+    private void endDashboardShare() {
+        shareUntil = 0;
+        viewGeneration++;
+        if (dash != null) dash.evaluateJavascript("window.dashShareLost&&dashShareLost()", null);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused) {
+            if (keyboard != null) keyboard.cancel();
+            plugin.hide();
+            affer.stop();
+            endDashboardShare();
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        plugin.resume();
+    }
+
+    @Override protected void onPause() {
+        keyboard.cancel();
+        plugin.pause();
+        affer.stop();
+        machine.standalone.close();
+        machine.prism.reset();
+        machine.telemetry.close();
+        endDashboardShare();
+        super.onPause();
+    }
+
+    private boolean sharing(int generation) {
+        return generation == viewGeneration && android.os.SystemClock.elapsedRealtime() < shareUntil
+            && dashboardVisible();
+    }
+
+    // Draw only the bundled dashboard WebView. Never read the Android display,
+    // another application, a system overlay, or the separate media WebViews.
+    private void drawDashboard(int request, int generation) {
+        if (!sharing(generation)) return;
+        Bitmap bitmap = DashboardFrame.draw(dash);
+        if (bitmap == null) { endDashboardShare(); return; }
+        frames.execute(() -> {
+            String encoded;
+            try { encoded = DashboardFrame.jpeg(bitmap); }
+            finally { bitmap.recycle(); }
+            ui.post(() -> {
+                if (!sharing(generation)) return;
+                dash.evaluateJavascript("window.dashFrame&&dashFrame(" + request + ",'" + encoded + "')", null);
+            });
+        });
     }
 
     /** What the home page may ask Android to do. None of it controls the machine. */
     private final class Bridge {
+        @JavascriptInterface public void keyboardCode(int id, String value) {
+            ui.post(() -> keyboard.code(id, value));
+        }
+        @JavascriptInterface public void keyboardField(int id, String value) {
+            ui.post(() -> keyboard.receive(id, value));
+        }
+        @JavascriptInterface public void beginDashboardShare() {
+            ui.post(() -> {
+                if (!dashboardVisible()) { endDashboardShare(); return; }
+                viewGeneration++;
+                affer.stop();
+                shareUntil = android.os.SystemClock.elapsedRealtime() + 120_000;
+            });
+        }
+        @JavascriptInterface public void stopDashboardShare() {
+            ui.post(() -> { shareUntil = 0; viewGeneration++; });
+        }
+        @JavascriptInterface public void dashboardFrame(int request) {
+            ui.post(() -> {
+                int generation = viewGeneration;
+                if (!sharing(generation)) return;
+                dash.postVisualStateCallback(request, new WebView.VisualStateCallback() {
+                    @Override public void onComplete(long id) { drawDashboard(request, generation); }
+                });
+            });
+        }
         @JavascriptInterface public String apps() throws JSONException {
             JSONArray list = new JSONArray();
             PackageManager pm = getPackageManager();
@@ -186,7 +323,7 @@ public class MainActivity extends Activity {
             for (ResolveInfo i : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
                 String id = i.activityInfo.packageName;
                 // Leave out Peloton's service tools; only its main app belongs here.
-                if (id.equals(getPackageName()) || id.startsWith("com.onepeloton.") || HIDDEN.contains(id) || !seen.add(id)) continue;
+                if (!allowedApp(id, getPackageName()) || !seen.add(id)) continue;
                 list.put(new JSONObject().put("id", id).put("name", i.loadLabel(pm).toString()));
             }
             return list.toString();
@@ -195,11 +332,84 @@ public class MainActivity extends Activity {
         /** "toggle", "back", "next", or "open" for the full panel. */
         @JavascriptInterface public void audioDo(String what) { ui.post(() -> { if ("open".equals(what)) side.show(null); else side.act(what); }); }
         @JavascriptInterface public void recordMetrics(long session, boolean on, boolean restored) {
-            machine.stats.record(session, on, restored);
+            ui.post(() -> manualTimer(on && !restored ? session : 0));
+            machine.stats.record(session, on, restored, android.os.SystemClock.elapsedRealtime());
+            timerChanged(session, on);
         }
+        @JavascriptInterface public void recordAutomatic(long session, boolean on, long saved, boolean restored) {
+            ui.post(() -> manualTimer(0));
+            machine.stats.recordAutomatic(session, on, saved, restored, android.os.SystemClock.elapsedRealtime());
+            timerChanged(session, on);
+        }
+        // The dashboard calls this once from an explicit Start walk/run tap.
+        // recordMetrics also runs on restore, laps and resume, so keep it passive.
+        @JavascriptInterface public void startLiveMetrics(long id) {
+            ui.post(() -> {
+                if (lastLiveStart == id || !canCollect(id)) return;
+                lastLiveStart = id;
+                machine.standalone.open(() -> canCollect(id));
+            });
+        }
+        @JavascriptInterface public String collectionState() {
+            return machine.standalone.status();
+        }
+        @JavascriptInterface public void collectMetrics(long id, boolean enabled) {
+            ui.post(() -> {
+                if (manualSession != id || id <= 0) return;
+                if (!enabled) { machine.standalone.close(); return; }
+                if (!canCollect(id) || !"off".equals(machine.standalone.status())) return;
+                new android.app.AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Enable live metrics for this timer?")
+                    .setMessage("Only continue with the belt stopped and no Peloton workout open. "
+                        + "This resets Peloton’s metrics timer. It never operates the belt or incline.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Enable metrics", (dialog, which) -> {
+                        if (manualSession == id) machine.standalone.open(() -> canCollect(id));
+                    }).show();
+            });
+        }
+        @JavascriptInterface public void workoutBar(long session, boolean show, long elapsed) {
+            machine.stats.showBar(session, show, elapsed, android.os.SystemClock.elapsedRealtime());
+            ui.post(MainActivity.this::refreshBar);
+        }
+        private void timerChanged(long session, boolean on) {
+            JustRunService.session.timer(session, on);
+            ui.post(() -> {
+                plugin.timer(session, on);
+                affer.timer(session, on);
+                refreshBar();
+            });
+        }
+        @JavascriptInterface public String prismReadings() {
+            return machine.prism.snapshot(android.os.SystemClock.elapsedRealtime());
+        }
+        @JavascriptInterface public void readAfferFree(boolean enabled) {
+            ui.post(() -> {
+                if (enabled && dashboardVisible() && shareUntil == 0
+                    && getSystemService(android.os.PowerManager.class).isInteractive()) affer.start();
+                else affer.stop();
+            });
+        }
+        @JavascriptInterface public String afferFreeReadings() throws JSONException { return affer.snapshot(); }
+        @JavascriptInterface public void listenToPlugin(boolean enabled) {
+            ui.post(plugin.request(enabled, () -> dashboardVisible()
+                && getSystemService(android.os.PowerManager.class).isInteractive()));
+        }
+        @JavascriptInterface public String pluginReadings() throws JSONException {
+            return plugin.snapshot(android.os.SystemClock.elapsedRealtime());
+        }
+        @JavascriptInterface public String relayReport() throws JSONException { return plugin.lastReport(); }
+        @JavascriptInterface public String justRunStatus() throws JSONException { return JustRunService.status(); }
+        @JavascriptInterface public void readJustRun(boolean enabled) { JustRunService.session.optIn(enabled); }
         @JavascriptInterface public String readings() { return machine.stats.snapshot(android.os.SystemClock.elapsedRealtime()); }
+        @JavascriptInterface public String treadReceipts() throws JSONException { return machine.receipts.report(); }
+        @JavascriptInterface public String treadTelemetry() throws JSONException {
+            return machine.telemetry.poll(android.os.SystemClock.elapsedRealtime());
+        }
+        @JavascriptInterface public void closeTreadTelemetry() { machine.telemetry.close(); }
         @JavascriptInterface public String machine() { return DeviceProfile.current().kind; }
         @JavascriptInterface public void openApp(String id) {
+            if (!allowedApp(id, getPackageName())) return;
             ui.post(() -> {
                 Intent i = getPackageManager().getLaunchIntentForPackage(id);
                 if (i == null) Toast.makeText(MainActivity.this, "That app is not installed", Toast.LENGTH_LONG).show();
@@ -213,8 +423,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openSystem(String page) {
             String a = "bluetooth".equals(page) ? Settings.ACTION_BLUETOOTH_SETTINGS : "wifi".equals(page) ? Settings.ACTION_WIFI_SETTINGS
                 : "sound".equals(page) ? Settings.ACTION_SOUND_SETTINGS : "location".equals(page) ? Settings.ACTION_LOCATION_SOURCE_SETTINGS
-                : Settings.ACTION_SETTINGS;
-            ui.post(() -> startActivity(new Intent(a)));
+                : "accessibility".equals(page) ? Settings.ACTION_ACCESSIBILITY_SETTINGS : Settings.ACTION_SETTINGS;
+            ui.post(() -> {
+                try { startActivity(new Intent(a)); }
+                catch (android.content.ActivityNotFoundException | SecurityException e) {
+                    Toast.makeText(MainActivity.this, "Tablet settings unavailable", Toast.LENGTH_SHORT).show();
+                }
+            });
         }
         @JavascriptInterface public String bluetooth() throws JSONException { return headphones.list(); }
         @JavascriptInterface public boolean connect(String id, boolean on) { return headphones.connect(id, on); }
@@ -271,9 +486,15 @@ public class MainActivity extends Activity {
     private void site(String url) {
         closeVideo();
         openPage("\u2715  Close");
+        final String provider = url.equals("https://app.plex.tv/desktop/") ? "plex"
+            : url.equals("https://www.youtube.com/") ? "youtube" : null;
+        if (provider != null) bar.addView(button("Keyboard", v -> {
+            if (web != null && !side.isOpen()) keyboard.begin(web, provider);
+        }), gap(dp(8)));
         web.getSettings().setUseWideViewPort(true);
         web.getSettings().setLoadWithOverviewMode(true);
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView w, String url, Bitmap icon) { keyboard.leaving(w); }
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
                 return !"https".equals(r.getUrl().getScheme());
             }
@@ -358,6 +579,21 @@ public class MainActivity extends Activity {
             pause.setText(pausing ? "Play" : "Pause");
         });
         bar.addView(pause, gap(dp(10)));
+        // Draw inside our video only. Never inject a view into a sign-in page.
+        videoStats = new TextView(this);
+        videoStats.setTextSize(17);
+        videoStats.setTypeface(Typeface.DEFAULT_BOLD);
+        videoStats.setTextColor(Color.WHITE);
+        videoStats.setFontFeatureSettings("tnum");
+        videoStats.setPadding(dp(18), dp(12), dp(18), dp(12));
+        GradientDrawable glass = new GradientDrawable();
+        glass.setColor(0xDB111D27);
+        glass.setCornerRadius(dp(24));
+        videoStats.setBackground(glass);
+        FrameLayout.LayoutParams statsPosition = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
+        statsPosition.setMargins(0, dp(20), dp(20), 0);
+        ((FrameLayout) videoPage).addView(videoStats, statsPosition);
+        refreshBar();
         int from = prefs.getInt("pos_" + id, 0);
         String origin = "https://" + getPackageName();
         String html = "<!doctype html><meta name=viewport content='width=device-width'>"
@@ -400,10 +636,12 @@ public class MainActivity extends Activity {
     private void closeVideo() {
         ui.removeCallbacks(savePosition);
         if (videoPage == null) return;
+        keyboard.leaving(web);
         root.removeView(videoPage);
         web.destroy();
         web = null;
         videoPage = null;
+        videoStats = null;
         playing = null;
         faded = false;
         ui.removeCallbacks(fade);
@@ -435,6 +673,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        machine.background();
         away(true);
         rememberPosition();
         if (web != null) web.onPause();
@@ -443,11 +682,16 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        JustRunService.session.timer(0, false);
+        plugin.timer(0, false);
+        affer.destroy();
         closeVideo();
         side.close();
         net.shutdownNow();
-        heart.stop();
+        frames.shutdownNow();
+        heart.destroy();
         machine.stop();
+        ReturnButtonService.setReadout("");
         headphones.close();
         dash.destroy();
         dash = null;

@@ -1,0 +1,4 @@
+<resources>
+    <string name="just_run_reader">Stride Just Run reader</string>
+    <string name="just_run_reader_description">When you opt in for a running Stride timer, reads speed, incline and distance displayed by Peloton Just Run and listens for safety key announcements. Values may be targets. The last display and key notice stay in memory for up to one minute. Nothing is saved or shared. This service cannot verify belt motion or safety key status.</string>
+</resources>

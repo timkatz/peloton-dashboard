@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { buckets, cheer, dayStreak, duration, thisWeek, total, weekStreak, type Workout } from "./activity";
+import { workoutMetrics, buckets, cheer, dayStreak, duration, thisWeek, total, weekStreak, type Workout } from "./activity";
 
 const now = new Date(2026, 11, 31, 12); // a Thursday
 const ago = (days: number, minutes = 30, mode: Workout["mode"] = "walk"): Workout => ({ at: new Date(2026, 11, 31 - days, 9).getTime(), mode, minutes, bpm: 100 + days });
@@ -49,4 +49,13 @@ test("lap times preserve seconds across the hour", () => {
   expect(duration(9)).toBe("00:09");
   expect(duration(3599)).toBe("59:59");
   expect(duration(3605)).toBe("1:00:05");
+});
+
+
+test("Peloton averages are distinct from recorded peaks", () => {
+  const more = { from: "peloton", mph: 4.8, incline: 1.5, peak_grade: 4 };
+  expect(workoutMetrics({ ...ago(1), more })).toBe("Avg · 4.8 mph · 1.5%");
+  expect(workoutMetrics({ ...ago(1), more: { from: "peloton", incline: 0 } })).toBe("Avg · 0.0%");
+  expect(workoutMetrics({ ...ago(1), more: { peak_mph: 5, peak_grade: 4 } })).toBe("Peaks · 5.0 mph · 4.0%");
+  expect(workoutMetrics({ ...ago(1), mode: "workout", more })).toBe("");
 });

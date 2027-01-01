@@ -5,8 +5,11 @@
   import Sheet from "./lib/Sheet.svelte";
   import { clock } from "./lib/clock.svelte";
   import { elapsed, endSession, session, ui } from "./lib/store.svelte";
-  import { readings, type Heart } from "./lib/native";
+  import { native, readings, type Heart } from "./lib/native";
   let { pulse }: { pulse: Heart } = $props();
+  // Dismiss the display reader even if the user later goes back from Finish.
+  native.readJustRun(false);
+  native.listenToPlugin?.(false);
   let minutes = $state(Math.max(1, Math.round(elapsed(clock.now) / 60)));
   const stats = readings();
   const laps = session.laps.map((at, i) => at - (session.laps[i - 1] ?? 0));
@@ -17,13 +20,18 @@
   let miles = $state(Math.round((stats.miles ?? 0) * 100) / 100);
   let bpm = $state(0), peak = $state(0);
   // The band's average so far, held still while this is open.
-  $effect(() => { if (!bpm && pulse.average) { bpm = pulse.average; peak = pulse.peak; } });
+  // The band average includes time spent waiting for a counter update.
+  $effect(() => { if (!session.auto && !bpm && pulse.average) { bpm = pulse.average; peak = pulse.peak; } });
   const NAMES = { walk: "Walk", run: "Run", workout: "Workout" };
   const add = (n: number) => (minutes = Math.max(1, minutes + n));
   const far = (n: number) => (miles = Math.max(0, Math.round((miles + n) * 100) / 100));
 </script>
 
 <Sheet title="{NAMES[session.mode]} finished" close="Back" onclose={() => (ui.finish = false)}>
+  {#if session.auto && session.saved < 1000}
+    <p>Less than a second of activity recorded. Go back to resume or discard this session.</p>
+    <div class="row"><button class="plain danger" onclick={() => endSession()}>Don't save</button></div>
+  {:else}
   <div class="two">
     <div><span class="label">Minutes</span><b>{minutes}</b>
       <div class="keys"><button onclick={() => add(-5)}>−5</button><button aria-label="Less" onclick={() => add(-1)}><Icon name="minus" size="1.3rem" /></button><button aria-label="More" onclick={() => add(1)}><Icon name="plus" size="1.3rem" /></button><button onclick={() => add(5)}>+5</button></div></div>
@@ -34,6 +42,7 @@
   {#if lapStats}<p>Marked laps · {laps.map(duration).join(" · ")}</p>{/if}
   {#if bpm}<p>Average heart rate {bpm}, highest {peak}</p>{/if}
   <div class="row"><button class="plain danger" onclick={() => endSession()}>Don't save</button><button class="plain save" onclick={() => endSession({ minutes, more: lapStats ? { ...more, ...lapStats } : more, miles: miles || undefined, bpm: bpm || undefined, peak: peak || undefined })}>Save</button></div>
+  {/if}
 </Sheet>
 
 <style>

@@ -1,7 +1,11 @@
 <script lang="ts">
   // The settings that belong to a person rather than to a machine. The tablet and the
   // companion both show these, and both change the same `prefs`.
+  import { flip } from "svelte/animate";
+  import { prefersReducedMotion } from "svelte/motion";
   import Dropdown from "./lib/Dropdown.svelte";
+  import SignIn from "./companion/SignIn.svelte";
+  import { brandFor } from "./lib/brands";
   import AppIcon from "./lib/AppIcon.svelte";
   import { clock } from "./lib/clock.svelte";
   import Icon from "./lib/Icon.svelte";
@@ -21,12 +25,15 @@
     remote?: boolean;
   } = $props();
 
+  // Animate only keyed rows that actually moved. Keep the focused button with its item.
+  let reordering = $state(false);
+  const movement = $derived({ duration: reordering && !prefersReducedMotion.current ? 210 : 0 });
   const GLASS = ["clear", "standard", "frosted", "dark"];
   const IDLE = [[0, "Never"], [60, "1 min"], [300, "5 min"], [900, "15 min"], [1800, "30 min"]] as const;
 
   function set(change: () => void) { change(); save(); }
-  function toggle<T>(list: T[], item: T) { const i = list.indexOf(item); if (i < 0) list.push(item); else list.splice(i, 1); save(); }
-  function earlier<T>(list: T[], i: number) { if (i > 0) { [list[i - 1], list[i]] = [list[i]!, list[i - 1]!]; save(); } }
+  function toggle<T>(list: T[], item: T) { reordering = false; const i = list.indexOf(item); if (i < 0) list.push(item); else list.splice(i, 1); save(); }
+  function earlier<T>(list: T[], i: number) { if (i > 0) { reordering = true; [list[i - 1], list[i]] = [list[i]!, list[i - 1]!]; save(); } }
 
   let face = $derived(standbyFaces.find((f) => f.id === prefs.face) ?? standbyFaces[0]!);
   let mine = $derived(prefs.faces[face.id]);
@@ -47,6 +54,8 @@
     note = "";
     try { found = await findPlaces(town); if (!found.length) note = "No town by that name."; } catch { note = "Could not reach the weather service."; }
   }
+  let signing = $state("");
+  $effect(() => { if (page !== "dock") signing = ""; });
   const allApps = $derived([...Object.entries(SITES).map(([id, s]) => ({ id, name: s.name })), ...apps]);
 </script>
 
@@ -66,21 +75,50 @@
   {:else if page === "widgets"}
     <div class="group"><span class="label">On the home screen</span>
       <div class="section">
-        {#each prefs.widgets as id, i (id)}<div class="item"><span>{WIDGETS.find((w) => w.id === id)?.name}</span><span class="acts"><button class="mini" disabled={i === 0} aria-label="Move left" onclick={() => earlier(prefs.widgets, i)}><Icon name="up" size="1.1rem" /></button><button class="switch on" aria-label="Remove" onclick={() => toggle(prefs.widgets, id)}></button></span></div>{/each}
+        {#each prefs.widgets as id, i (id)}
+          {const name = $derived(WIDGETS.find(w => w.id === id)?.name ?? id)}
+          <div class="item" animate:flip={movement}><span>{name}</span><span class="acts"><button class="mini" disabled={i === 0} aria-label="Move {name} earlier" onclick={() => earlier(prefs.widgets, i)}><Icon name="up" size="1.1rem" /></button><button class="mini remove" aria-label="Remove {name}" onclick={() => toggle(prefs.widgets, id)}><Icon name="minus" size="1.15rem" /></button></span></div>{/each}
       </div>
     </div>
     {#if prefs.widgets.length < WIDGETS.length}
       <div class="group"><span class="label">More widgets</span>
-        <div class="section">{#each WIDGETS.filter((w) => !prefs.widgets.includes(w.id)) as w (w.id)}<div class="item"><span>{w.name}</span><button class="switch" aria-label="Add {w.name}" onclick={() => toggle<WidgetId>(prefs.widgets, w.id)}></button></div>{/each}</div>
+        <div class="section">{#each WIDGETS.filter((w) => !prefs.widgets.includes(w.id)) as w (w.id)}<div class="item"><span>{w.name}</span><button class="mini include" aria-label="Add {w.name}" onclick={() => toggle<WidgetId>(prefs.widgets, w.id)}><Icon name="plus" size="1.15rem" /></button></div>{/each}</div>
       </div>
     {/if}
   {:else if page === "dock"}
+    {#snippet dockRow(id: string, name: string, included: boolean)}
+      {const brand = $derived(brandFor(id))}
+      <span class="app"><AppIcon {id} size="2.35rem" /><span class="appname">{name}
+        {#if remote}<small>{id.startsWith("site:") ? "Website" : "Tablet app"}</small>{/if}
+      </span></span>
+      <span class="acts">
+        {#if remote && brand}
+          <button class="signin-toggle" aria-expanded={signing === id} aria-label="Sign in to {name}"
+            onclick={() => (signing = signing === id ? "" : id)}>{signing === id ? "Close" : "Sign in"}</button>
+        {/if}
+        {#if included}
+          <button class="mini" disabled={prefs.dock.indexOf(id) === 0} aria-label="Move {name} earlier" onclick={() => earlier(prefs.dock, prefs.dock.indexOf(id))}><Icon name="up" size="1.1rem" /></button>
+          <button class="mini remove" aria-label="Remove {name}" onclick={() => { signing = ""; toggle(prefs.dock, id); }}><Icon name="minus" size="1.15rem" /></button>
+        {:else}
+          <button class="mini include" aria-label="Add {name}" onclick={() => { signing = ""; toggle(prefs.dock, id); }}><Icon name="plus" size="1.15rem" /></button>
+        {/if}
+      </span>
+      {#if remote && brand && signing === id}
+        <div class="sign-area"><SignIn {brand} {name} website={id.startsWith("site:")} /></div>
+      {/if}
+    {/snippet}
     <div class="group"><span class="label">In the dock</span>
-      <div class="section">{#each prefs.dock.filter((id) => allApps.some((a) => a.id === id)) as id (id)}<div class="item"><span class="app"><AppIcon {id} size="2.25rem" />{allApps.find((a) => a.id === id)?.name}</span><span class="acts"><button class="mini" disabled={prefs.dock.indexOf(id) === 0} aria-label="Move left" onclick={() => earlier(prefs.dock, prefs.dock.indexOf(id))}><Icon name="up" size="1.1rem" /></button><button class="switch on" aria-label="Remove" onclick={() => toggle(prefs.dock, id)}></button></span></div>{/each}</div>
+      <div class="section">{#each prefs.dock.filter((id) => allApps.some((a) => a.id === id)) as id (id)}
+        <div class="item dockrow" animate:flip={movement}>{@render dockRow(id, allApps.find(a => a.id === id)?.name ?? id, true)}</div>
+      {/each}</div>
     </div>
-    <div class="group"><span class="label">Other apps</span>
-      <div class="section">{#each allApps.filter((a) => !prefs.dock.includes(a.id)) as a (a.id)}<div class="item"><span class="app"><AppIcon id={a.id} size="2.25rem" />{a.name}</span><button class="switch" aria-label="Add {a.name}" onclick={() => toggle(prefs.dock, a.id)}></button></div>{/each}</div>
-    </div>
+    {#if allApps.some(a => !prefs.dock.includes(a.id))}
+      <div class="group"><span class="label">Other apps</span>
+        <div class="section">{#each allApps.filter((a) => !prefs.dock.includes(a.id)) as a (a.id)}
+          <div class="item dockrow">{@render dockRow(a.id, a.name, false)}</div>
+        {/each}</div>
+      </div>
+    {/if}
   {:else if page === "standby"}
     <div class="preview"><FaceView {face} now={clock.now} /></div>
     <div class="section">
@@ -115,3 +153,27 @@
     {#if found.length}<div class="section">{#each found as f (f.latitude + "," + f.longitude)}<button class="item" onclick={() => { set(() => (prefs.place = { name: f.name, latitude: f.latitude, longitude: f.longitude })); found = []; void refreshWeather(); }}><span>{f.name}</span><span class="value">{[f.admin1, f.country].filter(Boolean).join(", ")}</span></button>{/each}</div>{/if}
     <p>Your town is sent to Open-Meteo, a free weather service.</p>
 {/if}
+
+<style>
+  .item.dockrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+  .appname { overflow-wrap: anywhere; }
+  .appname small { display: block; margin-top: .08rem; font-weight: 400; font-size: .78rem; color: var(--label-2); }
+  .signin-toggle { border-radius: 2rem; background: #0a84ff20; color: #72bdff; font-size: .9rem; font-weight: 600; min-height: 2.4rem; padding: 0 1rem; }
+  .signin-toggle:hover, .signin-toggle[aria-expanded=true] { background: #0a84ff3b; color: #ade0ff; }
+  .sign-area { grid-column: 1/-1; margin: 0 -.95rem -.5rem; }
+  @media (max-width: 759px) {
+    .item.dockrow { padding-inline: .6rem; }
+    .dockrow .app, .dockrow .acts { gap: .4rem; }
+    .dockrow .mini { width: 2.3rem; height: 2.3rem; }
+    .sign-area { margin-inline: -.6rem; }
+    .signin-toggle { padding: 0 .65rem; }
+  }
+  @media (max-width: 359px) {
+    .dockrow .app { grid-column: 1/-1; grid-row: 1; padding-right: 5rem; }
+    .dockrow .acts { display: contents; }
+    .dockrow .signin-toggle { grid-column: 2; grid-row: 1; justify-self: end; }
+    .dockrow .mini { justify-self: end; }
+    .dockrow .mini:first-child, .dockrow .mini:nth-child(2) { grid-column: 1; }
+    .dockrow .mini.include { grid-column: 2; }
+  }
+</style>

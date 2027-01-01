@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Post-workout check for #1. Only count Stride's existing listener messages.
+# Never open an app, send a broadcast, clear a log, or retrieve workout values.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source ./.env
+: "${TREAD_ADB:?Configure the Tread in .env}"
+minutes=${1:-20}
+[[ $# -le 1 && $minutes =~ ^([1-9]|[12][0-9]|30)$ ]] || { echo 'Expected 1 to 30 minutes.' >&2; exit 2; }
+adb_bin=${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}/platform-tools/adb
+if [[ ! -x $adb_bin ]]; then adb_bin=$(command -v adb); fi
+read_tablet() { "$adb_bin" -s "$TREAD_ADB" shell "$@" 2>/dev/null; }
+[[ $(read_tablet getprop ro.product.model) == PLTN-TTR01 ]] || { echo 'No verified Tread connection.' >&2; exit 1; }
+package=$(read_tablet pm list packages -U dev.local.workoutdash)
+[[ $package =~ ^package:dev\.local\.workoutdash[[:space:]]uid:([0-9]+)$ ]] || { echo 'Stride identity unavailable.' >&2; exit 1; }
+# Android 10 has --pid but can lack the newer --uid filter.
+process=$(read_tablet pidof dev.local.workoutdash)
+[[ $process =~ ^[1-9][0-9]*$ ]] || { echo 'No single running Stride process.' >&2; exit 1; }
+# Keep the timestamp, PID, and message text on Android. Use the tablet clock
+# for both ends. A denied read must never be reported as zero callbacks.
+program=$(cat <<'ANDROID'
+now=$(date +%s) || exit 1
+{ logcat -b main --pid="$owner" -d -v epoch -s 'MachineStats:I' '*:S' 2>/dev/null && echo READ_COMPLETED; } |
+awk -v now="$now" -v seconds="$seconds" '
+  $0 == "READ_COMPLETED" { ok=1; next }
+  $1 ~ /^[0-9]+[.][0-9]+$/ && $1 >= now-seconds && $1 < now+1 {
+    if (sub(/^.* I MachineStats *: /,"") == 0) next
+    if ($0 == "asked to listen") request++
+    if ($0 == "listener registered") registered++
+    if ($0 == "received Tread metrics map") maps++
+    if ($0 == "accepted current speed and incline during recording") pairs++
+    if ($0 == "unreadable callback") unreadable++
+    if ($0 == "listener refused" || $0 == "service returned no binder" || $0 == "binding died") failures++
+  }
+  END { if (ok && now > 0) printf "%d %d %d %d %d %d\n", request,registered,maps,pairs,unreadable,failures }
+'
+ANDROID
+)
+counts=$(read_tablet "owner=$process; seconds=$((minutes*60)); $program")
+if [[ $counts =~ ^[0-9]+(\ [0-9]+){5}$ ]]; then
+    read -r request registered maps pairs unreadable failures <<< "$counts"
+    echo "Stride listener markers over $minutes minutes: requests=$request registrations=$registered maps=$maps recordingPairs=$pairs unreadable=$unreadable connectionErrors=$failures"
+    echo 'Current process, first occurrences per connection only. Missing markers are inconclusive.'
+else
+    echo 'No verified log summary.' >&2
+    exit 1
+fi

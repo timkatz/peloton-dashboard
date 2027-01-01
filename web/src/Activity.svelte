@@ -1,6 +1,8 @@
 <script lang="ts">
+  import Icon from "./lib/Icon.svelte";
+  import Count from "./lib/Count.svelte";
   // Everything recorded so far: how the week is going, the trend, and each workout.
-  import { buckets, COLORS, dayStreak, kindOf, nameOf, treadPeaks, thisWeek, total, weekStreak, type Measure, type Span } from "./lib/activity";
+  import { buckets, COLORS, dayStreak, kindOf, nameOf, workoutMetrics, thisWeek, total, weekStreak, type Measure, type Span } from "./lib/activity";
   import { clock } from "./lib/clock.svelte";
   import { history, prefs, removeWorkout, ui } from "./lib/store.svelte";
   import Sheet from "./lib/Sheet.svelte";
@@ -26,22 +28,22 @@
       <div class="segments">{#each [["minutes", "Time"], ["miles", "Distance"], ["bpm", "Heart rate"]] as const as [id, name] (id)}<button aria-pressed={measure === id} onclick={() => (measure = id)}>{name}</button>{/each}</div>
     </div>
     <div class="stats">
-      <div><span>This week</span><b>{Math.round(total(week, "minutes"))}<small>min</small></b></div>
-      <div><span>Distance this week</span><b>{total(week, "miles").toFixed(1)}<small>mi</small></b></div>
-      <div><span>Streak</span><b>{streak}<small>{prefs.streak === "days" ? (streak === 1 ? "day" : "days") : streak === 1 ? "week" : "weeks"}</small></b></div>
-      <div><span>All workouts</span><b>{list.length}</b></div>
+      <div><span>This week<i style="color: #a6ff3d"><Icon name="clock" size="1.1rem" /></i></span><b><Count value={Math.round(total(week, "minutes"))} /><small>min</small></b></div>
+      <div><span>Distance this week<i style="color: #68d9ff"><Icon name="route" size="1.1rem" /></i></span><b><Count value={total(week, "miles").toFixed(1)} /><small>mi</small></b></div>
+      <div><span>Streak<i style="color: #ffb34d"><Icon name="flame" size="1.1rem" /></i></span><b><Count value={streak} /><small>{prefs.streak === "days" ? (streak === 1 ? "day" : "days") : streak === 1 ? "week" : "weeks"}</small></b></div>
+      <div><span>All workouts<i style="color: #b8a5ff"><Icon name="list" size="1.1rem" /></i></span><b><Count value={list.length} /></b></div>
     </div>
     <div class="panel">
       <div class="legend"><span><i style="background: {COLORS.walk}"></i>Walks</span><span><i style="background: {COLORS.run}"></i>Runs</span>{#if others}<span><i style="background: {COLORS.other}"></i>Other</span>{/if}<em>{measure === "bpm" ? "Average beats per minute" : measure === "miles" ? "Miles" : "Minutes"} per {span.slice(0, -1)}</em></div>
       {#if list.length}<Trend {data} {span} {measure} goal={span === "weeks" && measure === "minutes" && show === "all" ? prefs.goal : undefined} />
-      {:else}<p>Nothing here yet. Tap Start on the home screen, and Finish when you are done.</p>{/if}
+      {:else}<p>{history.list.length ? "No workouts match this filter." : "Nothing here yet. Tap Start on the home screen, and Finish when you are done."}</p>{/if}
     </div>
     {#if list.length}
       <div class="group"><span class="label">Workouts</span>
         <div class="section">
           {#each list.slice(-60).reverse() as w (w.at)}
             <div class="item">
-              <span class="what"><i style="background: {COLORS[kindOf(w)]}"></i><span class="cut"><b>{nameOf(w)}</b>{#if treadPeaks(w)}<br/><small>{treadPeaks(w)}</small>{/if}</span></span>
+              <span class="what"><i style="background: {COLORS[kindOf(w)]}"></i><span class="cut"><b>{nameOf(w)}</b>{#if workoutMetrics(w)}<br/><small>{workoutMetrics(w)}</small>{/if}</span></span>
               <span>{new Date(w.at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span>
               <span>{w.minutes} min</span><span>{w.miles ? `${w.miles.toFixed(1)} mi` : "–"}</span><span>{w.bpm ? `${w.bpm} BPM` : "–"}</span>
               <button class:sure={asked === w.at} onclick={() => { if (asked === w.at) removeWorkout(w.at); else asked = w.at; }}>{asked === w.at ? "Tap to delete" : "Delete"}</button>
@@ -59,7 +61,9 @@
   .filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9rem; }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; }
   .stats div, .panel { padding: 0.8rem 1.1rem; border-radius: 1rem; background: rgba(120, 120, 128, 0.14); }
-  .stats span { display: block; font-size: 0.875rem; color: var(--label-2); }
+  .stats div { background: linear-gradient(135deg, #ffffff0c, transparent), var(--fill); box-shadow: inset 0 1px 0 #ffffff12; }
+  .stats div > span { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; margin-bottom: 0.2rem; font-size: 0.875rem; font-weight: 500; color: var(--ink-2); }
+  .stats i { display: flex; height: auto; width: auto; }
   .stats b { font-size: 2rem; font-weight: 600; }
   small { margin-left: 0.3rem; font-size: 0.9375rem; font-weight: 500; color: var(--label-2); }
   .panel { background: none; box-shadow: inset 0 0 0 1px var(--hairline); }

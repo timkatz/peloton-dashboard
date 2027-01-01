@@ -1,7 +1,7 @@
 // Everything the user can change, kept on the tablet.
 import type { Mode, Workout } from "./activity";
 import { clockStyle } from "./format";
-import { isTread, native } from "./native";
+import { isTread, native, readings, type Readings } from "./native";
 import { changed, demo, keepPeople, keyFor, people, type Person } from "./people.svelte";
 import { patternById, tintById } from "./wallpapers";
 
@@ -71,22 +71,35 @@ if (query.get("standby")) prefs.face = query.get("standby")!;
 export const ui = $state({ settings: query.get("settings") as Page | null, apps: query.has("apps"), activity: query.has("activity"), finish: query.has("finish"), standby: query.has("standby"), away: false });
 
 // ---- The workout under way. Kept, so a restart of the app does not lose it ----
-const idle = { laps: [] as number[], active: false, on: false, mode: prefs.mode, started: 0, saved: 0, since: 0 };
+const idle = { laps: [] as number[], active: false, on: false, auto: false, mode: prefs.mode, started: 0, saved: 0, since: 0 };
 export function stored<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback; } catch { return fallback; }
 }
 export const session = $state(demo ? { ...idle } : { ...idle, ...stored("session", idle) });
-if (!demo && session.active) native.recordMetrics(session.started, session.on, true);
-function keepSession() {
+// Never re-arm automatic recording after a restart. Review the last checkpoint.
+if (!demo && session.active) {
+  if (session.auto) session.on = false;
+  keepSession(true);
+}
+function keepSession(restored = false) {
   if (demo) return;
-  native.recordMetrics(session.started, session.on, false);
+  if (session.auto) native.recordAutomatic?.(session.started, session.on, session.saved, restored);
+  else native.recordMetrics(session.started, session.on, restored);
   localStorage.setItem("session", JSON.stringify(session));
 }
-export const elapsed = (now: Date) => Math.max(0, Math.floor((session.saved + (session.on ? now.getTime() - session.since : 0)) / 1000));
-export function startSession() {
+export const elapsed = (now: Date) => Math.max(0, Math.floor((session.saved + (session.on && !session.auto ? now.getTime() - session.since : 0)) / 1000));
+export function startSession(auto = false) {
   native.heartReset();
-  Object.assign(session, { laps: [], active: true, on: true, mode: prefs.mode, started: Date.now(), saved: 0, since: Date.now() });
+  Object.assign(session, { laps: [], active: true, on: true, auto, mode: prefs.mode, started: Date.now(), saved: 0, since: Date.now() });
   keepSession();
+}
+export function checkAuto(stats: Readings) {
+  if (!session.auto || demo) return;
+  if (Number.isSafeInteger(stats.autoMs) && stats.autoMs! > session.saved) {
+    session.saved = stats.autoMs!;
+    localStorage.setItem("session", JSON.stringify(session));
+  }
+  if (session.on && stats.autoState === "expired") pauseSession();
 }
 export function markLap() {
   const seconds = elapsed(new Date());
@@ -95,10 +108,29 @@ export function markLap() {
   keepSession();
 }
 export function pauseSession() {
+  if (session.auto) {
+    session.on = !session.on;
+    keepSession();
+    checkAuto(readings());
+    return;
+  }
   if (session.on) session.saved += Date.now() - session.since;
   else session.since = Date.now();
   session.on = !session.on;
   keepSession();
+}
+export function reviewSession() {
+  if (!demo && !session.auto) native.collectMetrics?.(session.started, false);
+  if (session.auto && session.on) pauseSession();
+  ui.finish = true;
+}
+export function useManualTimer() {
+  if (!session.auto) return;
+  if (session.on) pauseSession();
+  // A last packet may have arrived while the button was being pressed.
+  if (session.saved > 0) return;
+  endSession();
+  startSession();
 }
 export function endSession(done?: Omit<Workout, "at" | "mode">) {
   if (done) { history.list.push({ at: session.started || Date.now(), mode: session.mode, ...done }); keepHistory(); }

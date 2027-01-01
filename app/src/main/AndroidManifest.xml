@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Only for the small floating "Stride" button. Off until granted. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- AfferFree bundles reads and controls under one permission. Only getLatest is compiled. -->
+    <uses-permission android:name="org.afferfree.permission.BIKE" />
+    <queries><package android:name="org.afferfree" /></queries>
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_dash"
@@ -27,6 +30,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service android:name=".JustRunService" android:exported="true"
+            android:label="@string/just_run_reader"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice"
+                android:resource="@xml/just_run_reader" />
+        </service>
         <service android:name=".ReturnButtonService" android:exported="false" />
         <!-- Where the camera app puts a new profile photo. -->
         <provider
@@ -37,6 +49,7 @@
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>

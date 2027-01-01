@@ -1,12 +1,14 @@
 <script lang="ts">
+  import Count from "./lib/Count.svelte";
   import Activity from "./Activity.svelte";
   import FreeRun from "./FreeRun.svelte";
   import Finish from "./Finish.svelte";
   import { buckets, cheer, dayStreak, thisWeek, total, weekStreak } from "./lib/activity";
   import Avatar from "./lib/Avatar.svelte";
-  import { me, people } from "./lib/people.svelte";
+  import { demo, me, people } from "./lib/people.svelte";
   import People from "./People.svelte";
   import "./lib/sync.svelte";
+  import "./lib/keyboard";
   import AppIcon from "./lib/AppIcon.svelte";
   import { clock } from "./lib/clock.svelte";
   import { dateText, timeText } from "./lib/format";
@@ -14,15 +16,31 @@
   import Icon from "./lib/Icon.svelte";
   import { audio, heart, installed, isTread, native, readings } from "./lib/native";
   import Settings from "./Settings.svelte";
+  import { endView, sharing, visibleDashboard } from "./lib/view.svelte";
   import { SITES } from "./lib/sites";
-  import { elapsed, history, look, markLap, pauseSession, prefs, save, session, startSession, ui, weather, type WidgetId } from "./lib/store.svelte";
+  import { checkAuto, elapsed, history, look, markLap, pauseSession, prefs, reviewSession, save, session, startSession, ui, weather, type WidgetId } from "./lib/store.svelte";
   import { GROUPS, type Video } from "./lib/videos";
   import { tintStyle } from "./lib/wallpapers";
   import { standbyFaces } from "./standby/faces";
   import FaceView from "./standby/FaceView.svelte";
 
   let apps = $state(installed());
+  $effect(() => {
+    if (sharing.joining && ui.settings !== "companion") endView();
+    if (sharing.active && !visibleDashboard()) endView();
+  });
   let details = $state(false);
+  let bar = $state(false);
+  function toggleBar() {
+    bar = !bar;
+    native.workoutBar?.(session.started, bar, elapsed(new Date()) * 1000);
+  }
+  $effect(() => {
+    if (bar && (!session.on || ui.finish)) {
+      bar = false;
+      native.workoutBar?.(session.started, false, 0);
+    }
+  });
   function toggleTimer() { pauseSession(); tread = readings(); }
   let tread = $state(readings());
   let pulse = $state(heart());
@@ -47,9 +65,13 @@
   // A workout under way always shows, even when its widget was turned off.
   let widgets = $derived<WidgetId[]>(session.active && !prefs.widgets.includes("start") ? ["start", ...prefs.widgets] : prefs.widgets);
   const START = { walk: "Start walk", run: "Start run", workout: "Start workout" };
-  function start() {
+  let liveStart = $derived(!demo && isTread && !!native.startLiveMetrics && !sharing.active &&
+    !sharing.joining && !ui.away && (prefs.mode === "walk" || prefs.mode === "run"));
+  function start(auto = false, timerOnly = false) {
+    if (session.active) return;
     // Our own timer. We do not open Peloton: you walk and watch what you like.
-    startSession();
+    startSession(auto);
+    if (liveStart && !auto && !timerOnly) native.startLiveMetrics?.(session.started);
     details = isTread;
     tread = readings();
   }
@@ -60,11 +82,13 @@
   window.dashAway = (away) => {
     ui.away = away;
     touched = Date.now();
-    if (!away) { tread = readings(); apps = installed(); sound = audio(); }
+    if (!away) { tread = readings(); checkAuto(tread); apps = installed(); sound = audio(); }
   };
   setInterval(() => {
-    if (ui.away) return;
+    if (ui.away && !session.auto) return;
     tread = readings();
+    checkAuto(tread);
+    if (ui.away) return;
     pulse = heart();
     sound = audio();
     if (!session.active && prefs.idleSeconds && !ui.standby && !ui.finish && Date.now() - touched > prefs.idleSeconds * 1000) {
@@ -88,16 +112,22 @@
   }
   const nameOf = (id: string) => SITES[id]?.name ?? apps.find((a) => a.id === id)?.name ?? "";
   const picture = (v: Video) => `https://i.ytimg.com/vi/${v.id}/hq720.jpg`;
-  const HEART_WORDS = { off: "Tap to connect", searching: "Looking for your band", connecting: "Connecting", live: "", blocked: "Tap to allow" };
+  const HEART_WORDS = { off: "Tap to connect", searching: "Looking for your band", connecting: "Connecting", live: "", blocked: "Tap to allow", bluetooth: "Waiting for Bluetooth" };
 </script>
 
 <div class="screen wp-{current.pattern} glass-{prefs.glass}" style={tintStyle(current.tint)}>
   <header>
     <div class="time">{timeText(clock.now)}</div>
-    <div class="date">
-      {dateText(clock.now)}
-      {#if weather.temperature !== null && !prefs.widgets.includes("weather")}<span>{weather.temperature}° {weather.condition}</span>{/if}
-    </div>
+    {#if sharing.active}
+      <button class={["sharing", { above: details && session.active }]} onclick={() => endView()}>
+        <i></i> {sharing.remaining}s <b>Stop sharing</b>
+      </button>
+    {:else}
+      <div class="date">
+        {dateText(clock.now)}
+        {#if weather.temperature !== null && !prefs.widgets.includes("weather")}<span>{weather.temperature}° {weather.condition}</span>{/if}
+      </div>
+    {/if}
     {#if sound.open}
       <div class="playing glass-edge">
         <button class="what" aria-label="Open {sound.app}" onclick={() => native.audioDo("open")}>
@@ -110,7 +140,7 @@
       </div>
     {/if}
     {#if isTread}
-      <div class="modes glass-edge">
+      <div class="modes glass-edge" data-mode={prefs.mode}>
         <button aria-pressed={prefs.mode === "walk"} disabled={session.active} onclick={() => { prefs.mode = "walk"; save(); }}>Walk</button>
         <button aria-pressed={prefs.mode === "run"} disabled={session.active} onclick={() => { prefs.mode = "run"; save(); }}>Run</button>
       </div>
@@ -126,19 +156,37 @@
             {#if isTread}
               <button class="number" aria-label="Workout details" onclick={() => (details = true)}>{timerText}<small>↗</small></button>
             {:else}<span class="number">{timerText}</span>{/if}
-            {#if session.on && tread.mph != null && tread.grade != null}
+            {#if session.auto}
+              <span>{!session.on ? "Auto paused" : tread.autoState === "recording" ? "Auto recording" : "Waiting for distance"}</span>
+            {:else if session.on && tread.mph != null && tread.grade != null}
               <span>{tread.mph.toFixed(1)} mph · {tread.grade.toFixed(1)}% incline</span>
+            {:else if session.on && tread.grade != null}
+              <span>{tread.grade.toFixed(1)}% incline · partial</span>
+            {:else if session.on && tread.mph != null}
+              <span>{tread.mph.toFixed(1)} mph · partial</span>
             {/if}
             <span class="buttons">
               <button class="round" aria-label={session.on ? "Pause timer" : "Resume timer"} onclick={toggleTimer}><Icon name={session.on ? "pause" : "play"} size="1.5rem" /></button>
-              <button class="pill" onclick={() => (ui.finish = true)}>Finish</button>
+              <button class="pill" onclick={reviewSession}>Finish</button>
             </span>
           </div>
         {:else}
-          <button class="tile on" onclick={start}>
+          {#if !demo && isTread && native.recordAutomatic}
+            <div class="tile on split-start">
+              <button onclick={() => start()}><Icon name="play" size="1.6rem" />
+                <span class="tile-label"><span class="tile-name">{START[prefs.mode]}</span><span class="tile-state">{liveStart ? "Timer + live metrics" : "Starts the timer"}</span></span>
+              </button>
+              <div class="start-options">
+                {#if liveStart}<button onclick={() => start(false, true)}>Timer only</button>{/if}
+                <button onclick={() => start(true)}>Auto record</button>
+              </div>
+            </div>
+          {:else}
+          <button class="tile on" onclick={() => start()}>
             <Icon name="play" />
-            <span class="tile-label"><span class="tile-name">{START[prefs.mode]}</span><span class="tile-state">Starts the timer</span></span>
+            <span class="tile-label"><span class="tile-name">{START[prefs.mode]}</span><span class="tile-state">{liveStart ? "Timer + live metrics" : "Starts the timer"}</span></span>
           </button>
+          {/if}
         {/if}
       {:else if id === "heart"}
         <button class="tile" onclick={() => (ui.settings = "heart")}>
@@ -155,11 +203,11 @@
           <svg class="ring" viewBox="-50 -50 100 100" fill="none" stroke-width="13" stroke-linecap="round" transform="rotate(-90)">
             <circle r="42" stroke="rgba(255,255,255,0.22)" />{#if done}<circle r="42" stroke="#a6ff3d" pathLength="100" stroke-dasharray="{Math.min(100, (done / prefs.goal) * 100)} 200" />{/if}
           </svg>
-          <span class="tile-label"><span class="number mid">{done}</span><span class="tile-state">of {prefs.goal} min</span></span>
+          <span class="tile-label"><span class="number mid"><Count value={done} /></span><span class="tile-state">of {prefs.goal} min</span></span>
         </button>
       {:else if id === "streak"}
         <button class="tile" onclick={() => (ui.activity = true)}>
-          <span class="number">{streak}<small>{prefs.streak === "days" ? (streak === 1 ? "DAY" : "DAYS") : streak === 1 ? "WEEK" : "WEEKS"}</small></span>
+          <span class="number"><Count value={streak} /><small>{prefs.streak === "days" ? (streak === 1 ? "DAY" : "DAYS") : streak === 1 ? "WEEK" : "WEEKS"}</small></span>
           <span class="dots">{#each week as b (b.from.getTime())}<i class:did={b.count > 0}></i>{/each}</span>
           <span class="tile-state">Streak</span>
         </button>
@@ -201,7 +249,7 @@
   <section class="library">
     <nav>
       {#each GROUPS as g, i (g.name)}
-        <button class="pill" class:chosen={g === group} onclick={() => { prefs.groups[prefs.mode] = i; save(); }}>{g.name}</button>
+        <button class={["pill", { chosen: g === group }]} aria-pressed={g === group} onclick={() => { prefs.groups[prefs.mode] = i; save(); }}>{g.name}</button>
       {/each}
       {#if prefs.last}
         {@const last = prefs.last}
@@ -212,7 +260,8 @@
       <div class="row">
         {#each group.videos as v (v.id)}
           <button class="card glass-edge" onclick={() => play(v)}>
-            <img src={picture(v)} alt="" loading="lazy" />
+            <span class="poster" aria-hidden="true"><Icon name="play" size="1.6rem" /></span>
+            <img src={picture(v)} alt="" loading="lazy" onerror={event => (event.currentTarget.hidden = true)} />
             <span class="caption"><b>{v.title}</b>{v.length}</span>
           </button>
         {/each}
@@ -240,7 +289,7 @@
   {/if}
   {#if ui.activity}<Activity />{/if}
   {#if details && session.active}
-    <FreeRun {pulse} {tread} {seconds} pause={toggleTimer} close={() => (details = false)} lap={markLap} />
+    <FreeRun {pulse} {tread} {seconds} {bar} {toggleBar} pause={toggleTimer} close={() => (details = false)} lap={markLap} />
   {/if}
   {#if ui.finish}<Finish {pulse} />{/if}
   {#if ui.settings}<Settings {apps} {pulse} />{/if}
@@ -253,18 +302,28 @@
 </div>
 
 <style>
-  .screen { position: relative; box-sizing: border-box; height: 100%; padding: 1.5rem 2rem 1rem; display: flex; flex-direction: column; gap: 1.1rem; overflow: hidden; }
+  .sharing { align-self: center; white-space: nowrap; padding: .8rem 1.15rem; border-radius: 2rem; display: flex; align-items: center; gap: .65rem; background: #451223; border: 1px solid #ff8a98; font-variant-numeric: tabular-nums; box-shadow: 0 .3rem 1rem #0005; }
+  .sharing.above { position: absolute; z-index: 8; top: 1.5rem; left: 50%; transform: translateX(-50%); }
+  .sharing i { width: .7rem; height: .7rem; border-radius: 50%; background: #ff7082; }
+  .screen::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#080d215e, #080d2115); }
+  .screen { isolation: isolate; position: relative; box-sizing: border-box; height: 100%; padding: 1.5rem 2rem 1rem; display: flex; flex-direction: column; gap: 1.1rem; overflow: hidden; }
   header { display: flex; align-items: baseline; gap: 1.4rem; }
   .time { font-size: 5rem; line-height: 0.95; font-weight: 300; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
   .date { white-space: nowrap; display: flex; gap: 1.2rem; font-size: 1.35rem; font-weight: 500; color: var(--ink-2); }
   .widgets { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--n) - 1) * 1rem) / var(--n)); gap: 1rem; height: 9.75rem; flex-shrink: 0; margin: 0 -2rem -1.5rem; padding: 0 2rem 1.5rem; overflow-x: auto; scrollbar-width: none; }
   .widgets:empty { display: none; }
   .timer { gap: 0.35rem; padding: 0.45rem; }
+  .split-start { padding: 0.4rem; gap: 0; }
+  .split-start button { display: flex; align-items: center; justify-content: center; gap: 0.65rem; width: 100%; flex: 1; color: inherit; background: none; }
+  .split-start .tile-label { text-align: left; }
+  .start-options { display: flex; width: 100%; flex: 0 0 3rem; background: #1515300d; border-radius: 1.2rem; }
+  .split-start .start-options button { font-size: .94rem; font-weight: 650; line-height: 1.1; }
+  .start-options button + button { border-left: 1px solid #15153030; }
   .timer .number { font-size: 2.45rem; background: none; padding: 0; }
   .number { font-family: var(--font-rounded); font-size: 3.1rem; line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .number small { margin-left: 0.3rem; font-size: 1rem; letter-spacing: 0; color: var(--ink-2); }
   .buttons { display: flex; align-items: center; gap: 0.7rem; }
-  .playing { position: relative; margin-left: auto; align-self: center; display: flex; align-items: center; padding: 0.3rem; border-radius: 1.1rem; background: var(--glass); backdrop-filter: var(--blur); animation: fade-in 260ms ease-out; }
+  .playing { position: relative; margin-left: auto; align-self: center; display: flex; align-items: center; padding: 0.3rem; border-radius: 1.1rem; background: var(--glass); backdrop-filter: var(--blur); animation: fade-in 200ms var(--ease-out); }
   .playing + .modes { margin-left: 0; }
   .playing button { background: none; }
   .what { display: flex; align-items: center; gap: 0.7rem; padding: 0; text-align: left; }
@@ -274,10 +333,12 @@
   .what em { font-size: 0.8125rem; font-style: normal; font-weight: 400; color: var(--ink-2); }
   .key { min-width: 2.75rem; height: 2.75rem; padding: 0 0.4rem; display: flex; align-items: center; justify-content: center; font-weight: 600; }
   .me { align-self: center; padding: 0; background: none; border-radius: 50%; }
-  .date + .me { margin-left: auto; }
+  .date + .me, .sharing + .me { margin-left: auto; }
   .modes { position: relative; margin-left: auto; align-self: center; display: flex; padding: 0.25rem; border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); }
-  .modes button { min-height: 2.9rem; padding: 0 1.6rem; border-radius: 999px; background: none; font-size: 1.0625rem; font-weight: 600; }
-  .modes button[aria-pressed="true"] { background: var(--tile-on); color: var(--tint-ink); }
+  .modes::after { content: ""; position: absolute; inset: 0.25rem auto 0.25rem 0.25rem; width: calc(50% - 0.25rem); border-radius: 999px; background: var(--tile-on); box-shadow: 0 1px 5px #0002; transition: transform var(--slide); }
+  .modes[data-mode="run"]::after { transform: translateX(100%); }
+  .modes button { position: relative; z-index: 1; min-height: 2.9rem; width: 5.5rem; padding: 0; border-radius: 999px; background: none; font-size: 1.0625rem; font-weight: 600; }
+  .modes button[aria-pressed="true"] { color: var(--tint-ink); }
   .modes button:disabled:not([aria-pressed="true"]) { opacity: 0.4; }
   .side { flex-direction: row; gap: 1rem; }
   .ring { height: 6.2rem; flex-shrink: 0; }
@@ -296,18 +357,22 @@
   .library { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.8rem; }
   nav { display: flex; gap: 0.6rem; }
   nav .pill { min-height: 2.75rem; padding: 0 1.2rem; font-size: 1.0625rem; font-weight: 600; }
+  nav .pill { transition: transform var(--press); }
+  nav .pill:active { transform: scale(0.96); }
   nav .chosen { background: var(--tile-on); color: var(--tint-ink); }
   .again { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
-  .row { flex: 1; min-height: 0; display: flex; gap: 1rem; margin: 0 -2rem; padding: 0 2rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 2rem; scrollbar-width: none; animation: fade-in 260ms ease-out; }
+  .row { flex: 1; min-height: 0; display: flex; gap: 1rem; margin: 0 -2rem; padding: 0 2rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 2rem; scrollbar-width: none; animation: fade-in 200ms var(--ease-out); }
   .card { position: relative; flex: 0 0 24.5rem; padding: 0; overflow: hidden; border-radius: var(--radius-tile); background: rgba(0, 0, 0, 0.3); box-shadow: var(--glass-shadow); scroll-snap-align: start; text-align: left; transition: transform 180ms var(--ease-out); }
   .card:active { transform: scale(0.97); }
-  .card img { width: 100%; height: 100%; object-fit: cover; }
+  .poster { position: absolute; inset: 0; display: grid; place-items: center; color: #fffd; background: radial-gradient(ellipse at 80% 5%, #ffffff24, transparent 55%), linear-gradient(135deg, var(--tint-deep), #081525); }
+  .card:nth-child(2n) .poster { background: linear-gradient(155deg, #0d1b31, var(--tint-deep) 110%); }
+  .card img { position: relative; width: 100%; height: 100%; object-fit: cover; }
   .caption { position: absolute; inset: auto 0 0; padding: 2.6rem 1.2rem 0.95rem; display: flex; flex-direction: column; background: linear-gradient(transparent, rgba(0, 0, 0, 0.78)); font-size: 0.9375rem; color: var(--ink-2); }
   .caption b { font-size: 1.2rem; color: #fff; }
   footer { display: flex; justify-content: center; }
   .dock { position: relative; display: flex; align-items: center; gap: 0.95rem; padding: 0.7rem 0.95rem; border-radius: 1.9rem; background: var(--glass); backdrop-filter: var(--blur); box-shadow: var(--glass-rim), var(--glass-shadow); }
   .dock i { width: 1px; height: 2.75rem; background: rgba(255, 255, 255, 0.28); }
-  .dock button, .library-all button { padding: 0; background: none; transition: transform 160ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+  .dock button, .library-all button { padding: 0; background: none; transition: transform var(--press); }
   .dock button:active, .library-all button:active { transform: scale(0.9); }
   .library-all { position: absolute; inset: 0; z-index: 4; padding: 4rem 6rem; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2.2rem 2.6rem; background: rgba(10, 10, 20, 0.62); backdrop-filter: blur(30px); animation: fade-in 220ms ease-out; }
   .library-all button:not(.close) { width: 7rem; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; font-size: 0.9375rem; }

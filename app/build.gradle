@@ -1,13 +1,20 @@
 plugins { id 'com.android.application' }
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+}
 android {
+    buildFeatures { aidl = true }
     namespace 'dev.local.workoutdash'
     compileSdk 35
     defaultConfig {
         applicationId 'dev.local.workoutdash'
         minSdk 24
+        // Sideloaded on Android 10 Tread tablets, outside Google Play.
+        //noinspection ExpiredTargetSdkVersion
         targetSdk 29
-        versionCode 12
-        versionName '2026.12.31.1'
+        versionCode 13
+        versionName '2027.01.01'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

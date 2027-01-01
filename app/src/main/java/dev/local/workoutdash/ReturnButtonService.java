@@ -30,8 +30,10 @@ public class ReturnButtonService extends Service {
     private static SidePlayer player;
     private static String title = "";
     private static boolean playing;
+    private static String readout = "";
+    private ReturnButton button;
     private LinearLayout box, controls;
-    private TextView button, name, back, next;
+    private TextView name, back, next;
     private ImageView toggle;
     private final Runnable dim = () -> { if (box != null) box.animate().alpha(0.7f).setDuration(600); };
 
@@ -54,7 +56,66 @@ public class ReturnButtonService extends Service {
         if (running != null) running.refresh();
     }
 
+    static void setReadout(String value) {
+        if (value.equals(readout)) return;
+        readout = value;
+        if (running != null) running.updateCaption();
+    }
+
+    private void updateCaption() {
+        button.showStats(dashboardVisible ? "" : readout);
+    }
+
+    // Reuse the existing touch area. No extra overlay, window or touch target.
+    static final class ReturnButton extends TextView {
+        private final String caption;
+        private final int insetX, insetY;
+
+        ReturnButton(Context context, String app) {
+            super(context);
+            float d = getResources().getDisplayMetrics().density;
+            caption = "‹  " + app;
+            setTypeface(null, android.graphics.Typeface.BOLD);
+            GradientDrawable blue = new GradientDrawable();
+            blue.setColor(0xFF0A84FF);
+            blue.setCornerRadius(14 * d);
+            setBackground(blue);
+            setTextColor(Color.WHITE);
+            setGravity(Gravity.CENTER);
+            insetX = (int) (16 * d);
+            insetY = (int) (14 * d);
+            showStats("");
+            measure(0, 0);
+            setMinimumWidth(getMeasuredWidth());
+            setMinimumHeight(getMeasuredHeight());
+            setMaxLines(2);
+        }
+
+        void showStats(String value) {
+            boolean plain = value.isEmpty();
+            String text = plain ? caption : caption + "\n" + value;
+            if (text.contentEquals(getText())) return;
+            setPadding(plain ? insetX : 0, plain ? insetY : 0, plain ? insetX : 0, plain ? insetY : 0);
+            setTextSize(16);
+            if (!plain) {
+                float width = Math.max(getPaint().measureText(caption), getPaint().measureText(value));
+                float scale = Math.min((getMinimumWidth() - 8f) / width, getMinimumHeight() / (2.5f * getLineHeight()));
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, getTextSize() * Math.min(1f, scale));
+            }
+            setText(text);
+        }
+    }
+
     @Override public IBinder onBind(Intent i) { return null; }
+
+    // The existing service is only a place to read counts. Never create a
+    // listener, open a window or touch the accessibility service from dump().
+    @Override protected void dump(java.io.FileDescriptor fd, java.io.PrintWriter writer, String[] args) {
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                && args != null && args.length == 1 && "stride-direct".equals(args[0])) {
+            writer.println(DirectCounts.report());
+        }
+    }
 
     @Override public int onStartCommand(Intent i, int flags, int id) { return START_STICKY; }
 
@@ -79,6 +140,7 @@ public class ReturnButtonService extends Service {
         if (box == null) return;
         int show = dashboardVisible ? View.GONE : View.VISIBLE;
         if (box.getVisibility() != show) { box.setVisibility(show); wake(); }
+        updateCaption();
         controls.setVisibility(player == null ? View.GONE : View.VISIBLE);
         if (player == null) return;
         if (!title.contentEquals(name.getText())) name.setText(title);
@@ -112,18 +174,7 @@ public class ReturnButtonService extends Service {
     private void addButton() {
         float d = getResources().getDisplayMetrics().density;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-        button = new TextView(this);
-        button.setText("‹  " + getString(R.string.app_name));
-        button.setTypeface(null, android.graphics.Typeface.BOLD);
-        // Blue, so it is easy to find on Peloton's own dark screens.
-        GradientDrawable blue = new GradientDrawable();
-        blue.setColor(0xFF0A84FF);
-        blue.setCornerRadius(14 * d);
-        button.setBackground(blue);
-        button.setTextColor(Color.WHITE);
-        button.setTextSize(16);
-        button.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
-        button.setGravity(Gravity.CENTER);
+        button = new ReturnButton(this, getString(R.string.app_name));
         name = new TextView(this);
         name.setTextColor(0xCCFFFFFF);
         name.setTextSize(13);

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Dropdown from "../lib/Dropdown.svelte";
+  import DashboardViewer from "./DashboardViewer.svelte";
   // Settings: people and goals, tablets, the page's look, and the data itself.
   import { CHARACTERS } from "../../../shared/characters";
   import { readHistory, withoutDoubles, type History } from "../../../shared/peloton";
@@ -46,6 +47,7 @@
   let editing = $state<SyncPerson | null>(start === "" ? blank() : first ? { ...$state.snapshot(first) } : null);
   let known = $derived(all.people.some((p) => p.id === editing?.id));
   let asked = $state("");
+  let viewing = $state("");
   let cropFile = $state<File | null>(null);
   function choosePhoto(e: Event) { const i = e.currentTarget as HTMLInputElement; if (i.files?.[0]) { cropFile = i.files[0]; pane.scrollTop = 0; } i.value = ""; }
   async function usePhoto(blob: Blob) { if (editing) editing.photo = await toDataURL(blob); cropFile = null; }
@@ -127,13 +129,17 @@
           <p>On the Peloton, open Settings, Companion. {#if all.address}Address: <b>{all.address}</b>{:else}The address is this server's home network address.{/if}<br />The code works once, for 10 minutes.</p>
         {/if}
         <div class="section">
-          {#each all.tablets as t (t.id)}<div class="item"><span class="two">{t.name}<small><i class:live={Date.now() - t.seen < 15 * 60_000}></i>Connected. Last synced {day(t.seen)}</small></span><button class="small" class:danger={asked === t.id} onclick={() => forget(t.id)}>{asked === t.id ? "Tap again" : "Disconnect"}</button></div>{/each}
+          {#each all.tablets as t (t.id)}
+            <div class="item"><span class="two">{t.name}<small><i class={{ live: Date.now() - t.seen < 15 * 60_000 }}></i>Last synced {day(t.seen)}</small></span><button class={["small", { danger: asked === t.id }]} onclick={() => forget(t.id)}>{asked === t.id ? "Tap again" : "Disconnect"}</button></div>
+            <button class="item blue" onclick={() => { asked = ""; code = ""; viewing = t.id; }}>View dashboard</button>
+            {#if viewing === t.id}<DashboardViewer tablet={t.id} close={() => viewing = ""} />{/if}
+          {/each}
           <button class="item blue" onclick={getCode}>{code ? "Get another code" : all.tablets.length ? "Connect another tablet" : "Connect a tablet"}</button>
         </div>
       {:else if section !== "data"}
         {#if using}
           {#if all.people.length > 1}<div class="faces">{#each all.people as p (p.id)}<button aria-label={p.name} aria-pressed={p.id === person} onclick={() => onperson(p.id)}><Avatar person={p} size="2.6rem" /></button>{/each}<span class="value for">For {using.name}, on every tablet</span></div>{/if}
-          <Personal page={section} {apps} remote />
+          {#key using.id}<Personal page={section} {apps} remote />{/key}
         {:else}<p>Add a person first.</p>{/if}
       {:else}
         <div class="section">
@@ -142,6 +148,17 @@
           <div class="item"><span>Backups kept</span><span class="value">{all.backups.count} of 30</span></div>
           <a class="item blue" href="/api/export.csv" download>Download a spreadsheet</a>
         </div>
+        {#if all.peloton}
+          {const sync = $derived(all.peloton)}
+          <div class="group"><span class="label">Automatic Peloton sync</span>
+            <div class="section">
+              <div class="item"><span class="two">{all.people.find(p => p.id === sync.person)?.name ?? "Check selected profile"}
+                <small>{sync.last ? "Last update " + new Date(sync.last).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short", hour12: true }) : "Waiting for the first update"}</small></span>
+                <span class={["value", { bad: sync.trouble }]}>{sync.trouble ? "Check connection" : "Connected"}</span></div>
+            </div>
+            <p>Completed workouts from the past seven days sync automatically. Choosing a person below only affects file imports.</p>
+          </div>
+        {/if}
         <div class="group"><span class="label">Bring in your Peloton history</span>
           <div class="section">
             {#if all.people.length > 1}<div class="item"><span>For</span><Dropdown label="Import workouts for" options={all.people} value={whose} change={id => (whose = id)} /></div>{/if}

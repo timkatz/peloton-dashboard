@@ -1,0 +1,133 @@
+<script lang="ts">
+  import { onMount, tick } from "svelte";
+  import { fieldCode, sealField, validTarget, type Target } from "../../../shared/keyboard";
+  import type { Brand } from "../lib/brands";
+
+  let { brand, website, name }: { brand: Brand; website: boolean; name: string } = $props();
+  // Only the provider can link a native session. A web shortcut is a separate browser.
+  const links: Partial<Record<Brand, string>> = {
+    spotify: "https://www.spotify.com/pair", plex: "https://plex.tv/link",
+    netflix: "https://www.netflix.com/tv2", youtube: "https://yt.be/activate",
+    audible: "https://www.amazon.com/code", firefox: "https://firefox.com/pair",
+  };
+  const url = $derived(links[brand]);
+  let panel: HTMLElement, entry: HTMLInputElement | undefined = $state();
+  let code = $state(""), busy = $state(false), note = $state("");
+  let target = $state.raw<Target | null>(null);
+  let generation = 0;
+  let timeout: ReturnType<typeof setTimeout>;
+  function reset(message = "") {
+    generation++;
+    clearTimeout(timeout);
+    if (entry) entry.value = "";
+    busy = false;
+    code = "";
+    target = null;
+    note = message;
+  }
+  onMount(() => {
+    panel.scrollIntoView({ block: "nearest" });
+    const clear = () => reset();
+    window.addEventListener("pagehide", clear);
+    return () => { window.removeEventListener("pagehide", clear); reset(); };
+  });
+
+  async function relay(action: "lookup" | "send", data = {}) {
+    const response = await fetch("/api/keyboard/" + action, {
+      method: "POST", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, site: brand, ...data }), signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error();
+    return response.json();
+  }
+  async function submit() {
+    if (busy) return;
+    const current = ++generation;
+    busy = true;
+    note = "";
+    try {
+      if (!target) {
+        const peer: Target = await relay("lookup");
+        if (!validTarget(peer) || peer.site !== brand || await fieldCode(peer) !== code) throw new Error();
+        if (generation !== current) return;
+        target = peer;
+        timeout = setTimeout(() => reset("Code expired. Request a new one on the tablet."), 90_000);
+        await tick();
+        entry?.focus();
+        panel.scrollIntoView({ block: "nearest" });
+      } else if (entry) {
+        const value = entry.value;
+        entry.value = "";
+        const letter = await sealField(target, code, value);
+        if (generation !== current) return;
+        const result = await relay("send", letter);
+        if (!result?.queued) throw new Error();
+        if (generation === current) reset("Sent. Tap Insert on your tablet. Use a new code for the next field.");
+      }
+    } catch {
+      if (generation === current) reset("Couldn’t connect. Check the app and request a new code on your tablet.");
+    } finally {
+      if (generation === current) busy = false;
+    }
+  }
+</script>
+
+<div class="signin" bind:this={panel}>
+  {#if website}
+    <strong>Companion keyboard</strong>
+    {#if !window.isSecureContext || !window.crypto.subtle}
+      <p>Open the companion over HTTPS to use the keyboard.</p>
+    {:else}
+      <p>In {name} on your tablet, tap a sign-in field and choose <b>Keyboard</b>. Each code works for one field.</p>
+      <form onsubmit={e => { e.preventDefault(); void submit(); }} autocomplete="off">
+        {#if target}
+          <label>{target.kind === "password" ? "Password" : "Email or username"} for {target.host}
+            <input bind:this={entry} type={target.kind === "password" ? "password" : "text"} required maxlength="256"
+              autocapitalize="off" spellcheck="false" autocomplete="off" disabled={busy} data-1p-ignore data-lpignore="true" />
+          </label>
+          <button class="action" disabled={busy}>Send to tablet</button>
+          <button type="button" class="cancel" onclick={() => reset()}>Cancel</button>
+        {:else}
+          <label>Tablet code
+            <input type="text" inputmode="numeric" placeholder="00000 00000" value={code} disabled={busy}
+              oninput={e => { code = e.currentTarget.value.replace(/\s/g, ""); }} required autocomplete="off" />
+          </label>
+          <button class="action" disabled={busy || !/^\d{10}$/.test(code)}>Connect</button>
+        {/if}
+      </form>
+      <div role="status">{note}</div>
+      <small>Encrypted for the tablet. Stride doesn’t save what you type. Website sign-ins are shared across profiles.</small>
+    {/if}
+  {:else if brand === "peloton"}
+    <p>Use Peloton’s own sign-in screen. If it shows a QR code, scan it with your phone. Stride can’t type into the Peloton app.</p>
+  {:else if brand === "firefox"}
+    <p>Open the link in Firefox on your computer, then scan the QR code with Firefox on your tablet if a camera is available. Review what you sync on a shared device.</p>
+  {:else}
+    <p>Choose <b>Sign in</b> in the {name} app on the tablet. If it shows a device code, enter it on {name}’s site. Otherwise, sign in directly in the app.</p>
+  {/if}
+  {#if url}
+    <a href={url} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
+      {brand === "firefox" ? "Pair Firefox" : website ? "Have a device code?" : "Enter a device code"}
+      <span>{new URL(url).hostname.replace(/^www\./, "")} ↗</span>
+    </a>
+  {/if}
+</div>
+
+<style>
+  .signin { padding: .9rem 1.1rem 1rem; background: #0a84ff0b; display: grid; gap: .63rem; box-shadow: inset 0 1px 0 #ffffff12; }
+  .signin strong { font-weight: 620; }
+  .signin p, .signin small { color: #c4c5cd; padding: 0; margin: 0; line-height: 1.45; font-size: .92rem; }
+  .signin small { font-size: .82rem; color: var(--label-2); }
+  form { display: flex; align-items: flex-end; gap: .55rem; flex-wrap: wrap; }
+  label { display: grid; flex: 1 1 11rem; gap: .35rem; min-width: 0; font-size: .85rem; }
+  .signin input { box-sizing: border-box; width: 100%; min-height: 2.8rem; border-radius: .75rem; border: 1px solid #ffffff27; background: #0003; color: white; font: inherit; font-size: 1rem; padding: .55rem .8rem; }
+  .signin button { padding: 0 1rem; min-height: 2.8rem; border-radius: .8rem; font-size: .94rem; font-weight: 600; }
+  .action { background: #0077e6; }
+  .cancel { background: var(--fill); }
+  .action:disabled { opacity: .48; }
+  [role=status] { font-size: .9rem; }
+  [role=status]:empty { display: none; }
+  a { font-size: .9rem; color: #72bdff; text-decoration: none; display: flex; flex-wrap: wrap; gap: .4rem; justify-content: space-between; align-items: center; min-height: 2.55rem; border-top: 1px solid #ffffff12; padding-top: .4rem; }
+  a:hover { text-decoration: underline; }
+</style>

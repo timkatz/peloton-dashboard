@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# A bounded series of listener checks. No installation, UI input, or workout commands.
+# Requires a separate operator approval for any belt test. See the safety rules in README.md.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source ./.env
+: "${TREAD_ADB:?Configure the Tread in .env}"
+windows=${1:-1}
+[[ $windows == --status || $windows == --sources || $windows == --watch || $windows == --watch-both || $windows =~ ^([1-9]|1[0-2])$ ]] || { echo "Use --status, --sources, --watch [seconds], --watch-both [seconds] or 1 to 12 seven-second windows." >&2; exit 2; }
+adb_bin=${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}/platform-tools/adb
+if [[ ! -x $adb_bin ]]; then adb_bin=$(command -v adb); fi
+read_tread() { "$adb_bin" -s "$TREAD_ADB" shell "$@" 2>/dev/null; }
+
+# Wait for Peloton to publish on its own. Never fall through to the relay
+# probe or use the foreground window to guess whether data is available.
+if [[ $windows == --watch || $windows == --watch-both ]]; then
+    duration=${2-30}
+    [[ $# -le 2 && $duration =~ ^[1-9][0-9]{0,3}$ && $duration -le 1200 ]] ||
+        { echo "Use a duration of 1 to 1200 seconds." >&2; exit 2; }
+    exec python3 -B bin/just_run_status.py "$windows" "$duration"
+fi
+
+# No window inspection, callbacks, scanning, or app launches. Reduce the
+# Bluetooth and sensor summaries on the tablet before sending them to the Mac.
+if [[ $windows == --sources ]]; then
+    [[ $(read_tread getprop ro.product.model) == PLTN-TTR01 ]] || { echo "No verified Tread connection." >&2; exit 1; }
+    read_tread pm list packages --show-versioncode com.onepeloton.workoutservices.app | python3 -B bin/tread_status.py version
+    read_tread dumpsys activity services com.onepeloton.workoutservices.app | python3 -B bin/tread_status.py
+    read_tread "dumpsys sensorservice | awk '/^[[:space:]]*No Sensors on the device[[:space:]]*$/ {print} /^[[:space:]]*Sensor List:/ {print \"Sensor List:\"}'" | python3 -B bin/tread_status.py sensors
+    read_tread "dumpsys bluetooth_manager | awk '/[Ss]erver [Mm]ap/ {s=1; print \"Server Map\"; next} s && NF {if (\$0 ~ /^[[:space:]]*Entries:[[:space:]]*[0-9]+[[:space:]]*$/) print; exit}'" | python3 -B bin/tread_status.py gatt
+    exit 0
+fi
+
+# Discard all window names and service details except these categories.
+state() {
+    local screen tracker
+    screen=$(read_tread dumpsys window | awk '
+        /mCurrentFocus=/ {
+            seen="other"
+            if (/sensorstateindicator/) seen="indicator"
+            else if (/BrowseActivity/) seen="browse"
+            else if (/FreestyleWorkoutActivity/) seen="freestyle"
+            else if (/dev.local.workoutdash/) seen="stride"
+            else if (/com.peloton.activity/) seen="peloton"
+        }
+        END {print seen ? seen : "unknown"}')
+    tracker=$(read_tread dumpsys activity services com.onepeloton.workoutservices.app | python3 -B bin/tread_status.py)
+    printf '+%ss screen=%s %s\n' "$SECONDS" "$screen" "$tracker"
+}
+
+state
+if [[ $windows == --status ]]; then exit 0; fi
+for ((i=1; i<=windows; i++)); do
+    reply=$(read_tread am broadcast -n dev.local.workoutdash/.TreadProbe)
+    pattern='registered and removed updates=[0-9]+ metrics=[0-9]+ complete=[0-9]+'
+    pattern+='( treadPackets=[0-9]+ speedFields=[0-9]+ inclineFields=[0-9]+ distanceFields=[0-9]+)?'
+    pattern+='( currentPairs=[0-9]+ ambiguousZeros=[0-9]+)?( otherTreadMaps=[0-9]+)? unreadable=[0-9]+'
+    if [[ $reply =~ $pattern ]]; then
+        echo "window $i: ${BASH_REMATCH[0]}"
+    else
+        echo "Listener check failed or removal unconfirmed. Stopping." >&2
+        exit 1
+    fi
+    state
+done

@@ -5,9 +5,11 @@
   import { keepPeople, me, people } from "./lib/people.svelte";
   import { companion, connect, disconnect } from "./lib/sync.svelte";
   import Icon, { type IconName } from "./lib/Icon.svelte";
-  import { bluetooth, native, type AppInfo, type Heart } from "./lib/native";
+  import { bluetooth, isTablet, isTread, justRunStatus, justRunValues, justRunWaiting, native, type AppInfo, type Heart } from "./lib/native";
   import "./lib/settings.css";
   import Personal from "./Personal.svelte";
+  import ShareDashboard from "./ShareDashboard.svelte";
+  import Telemetry from "./Telemetry.svelte";
   import PhotoCrop from "./lib/PhotoCrop.svelte";
   import { toDataURL } from "./lib/photo";
   import Sheet from "./lib/Sheet.svelte";
@@ -33,6 +35,16 @@
   function choosePhoto(e: Event) { const i = e.currentTarget as HTMLInputElement; if (i.files?.[0]) cropFile = i.files[0]; i.value = ""; }
   async function usePhoto(blob: Blob) { me().photo = await toDataURL(blob); keepPeople(); cropFile = null; }
   let page = $derived(ui.settings);
+  let reader = $state(justRunStatus());
+  $effect(() => {
+    if (page !== "about" || !isTablet || !isTread || ui.away) {
+      reader = { connected: false, enabled: false };
+      return;
+    }
+    reader = justRunStatus();
+    const timer = setInterval(() => { reader = justRunStatus(); }, 1000);
+    return () => clearInterval(timer);
+  });
   function set(change: () => void) { change(); save(); }
 
   let radio = $state(bluetooth());
@@ -54,7 +66,7 @@
   let said = $state<string | null>(null);
   async function pair() { pairing = true; said = await connect(address, code); pairing = false; code = ""; }
 
-  const HEART = { off: "Off", searching: "Looking for your band…", connecting: "Connecting…", live: "Connected", blocked: "Needs permission, or Location is off" };
+  const HEART = { off: "Off", searching: "Looking for your band…", connecting: "Connecting…", live: "Connected", blocked: "Needs permission, or Location is off", bluetooth: "Waiting for Bluetooth" };
 </script>
 
 <Sheet title="Settings" wide onclose={() => (ui.settings = null)}>
@@ -109,7 +121,7 @@
       {:else if page === "heart"}
         <div class="pulse">{pulse.state === "live" && pulse.bpm ? pulse.bpm : "--"}<small>BPM</small></div>
         <div class="section">
-          <div class="item"><span>Show my heart rate</span><button class="switch" class:on={pulse.state !== "off"} aria-label="Heart rate" onclick={() => native.heartOn(pulse.state === "off")}></button></div>
+          <div class="item"><span>Show my heart rate</span><button class="switch" role="switch" aria-checked={pulse.state !== "off"} aria-label="Heart rate" onclick={() => native.heartOn(pulse.state === "off")}></button></div>
           <div class="item"><span>{pulse.name || "Band"}</span><span class="value" class:good={pulse.state === "live"}>{HEART[pulse.state]}</span></div>
           {#if pulse.state === "blocked"}<button class="item" onclick={() => native.openSystem("location")}><span>Turn on Location</span><span class="value">Android needs it to look for Bluetooth bands</span></button>{/if}
         </div>
@@ -136,12 +148,45 @@
             <button class="item danger" onclick={disconnect}><span>Disconnect</span></button>
           </div>
           {#if companion.trouble}<p>{companion.trouble}</p>{/if}
+          {#if isTablet && native.dashboardFrame}<ShareDashboard />{/if}
         {:else}
           <form class="row" onsubmit={(e) => { e.preventDefault(); void pair(); }}><input type="text" placeholder="Address, like 192.168.1.20" autocapitalize="off" bind:value={address} /><input class="code" type="text" inputmode="numeric" maxlength="6" placeholder="Code" bind:value={code} /><button class="plain" disabled={pairing || !address.trim() || code.trim().length !== 6}>{pairing ? "Trying…" : "Connect"}</button></form>
           {#if said}<p>{said}</p>{/if}
         {/if}
         <p>The companion is a small server you run at home. It keeps everyone's workouts and settings, and you can see and change them from your phone. In the companion, open Settings, Tablets to get a code.</p>
       {:else if page === "about"}
+        {#if isTablet && isTread}
+          {#if !ui.away && native.treadTelemetry}<Telemetry />{/if}
+          <div class="section">
+            <div class="item">Just Run reader <span class="value">{reader.enabled ? "Reading enabled" : reader.connected ? "Connected · reading off" : "Off"}</span></div>
+            {#if reader.connected && !ui.away}
+              {#if reader.registration}
+                <div class="item">Display events <span class="value">{!reader.registration.windows ? "Incomplete" : reader.registration.viewIds ? "Registered with field IDs" : "Registered without field IDs"}</span></div>
+                <div class="item">Announcement events <span class="value">{reader.registration.announcements ? "Registered" : "Not registered"}</span></div>
+                <p class="canvas-note">Android reported these subscriptions when the reader connected. Peloton may omit values and announcements. Key status remains unknown.</p>
+              {:else}
+                <p class="canvas-note">Android’s event registration could not be verified.</p>
+              {/if}
+            {/if}
+            {#if !ui.away && reader.enabled && reader.display}
+              <p class="canvas-note"><b>Last Just Run display · {reader.display.age}s ago</b><br />{justRunValues(reader.display)}<br />{reader.display.speed ? "Speed may be a target. " : ""}Stride keeps these screen values out of sensor readings and workout totals.</p>
+            {:else if !ui.away && reader.enabled}
+              <p class="canvas-note">{reader.waiting === "expired" ? "Last Just Run display expired." : reader.waiting === "values" ? justRunWaiting(reader) : "Waiting for Just Run. The Peloton bar over Stride is outside the reader’s view."}</p>
+            {/if}
+            {#if !ui.away && reader.enabled && reader.checks}
+              {@const checks = reader.checks}
+              <p class="canvas-note">This session · {checks.readable} of {checks.scans} scans readable · {checks.bothLabels} with both labels · {checks.pairs} with speed and incline values</p>
+            {/if}
+            {#if !ui.away && reader.enabled && reader.keyNotice}
+              <p class="canvas-note"><b>Peloton announced key {reader.keyNotice.event} · {reader.keyNotice.age}s ago</b><br />Current key status is unknown. Peloton may omit announcements.</p>
+            {/if}
+            <p class="canvas-note">Android accessibility access lets Stride read screen text. When you opt in, it checks Just Run for speed, incline, distance and safety key announcements. The last display and key notice stay in memory for up to a minute. Neither is saved or synced.</p>
+            <p class="canvas-note">In Android, select “Stride Just Run reader”. Then choose “Read Just Run” in workout details for each session. Pausing clears both and turns reading off.</p>
+            <button class="item" disabled={session.active} onclick={() => native.openSystem("accessibility")}>
+              <span>Android accessibility settings</span><span class="value">{session.active ? "Available after Finish" : "Manage access"}</span>
+            </button>
+          </div>
+        {/if}
         <div class="section">
           <button class="item" onclick={() => native.openSystem("wifi")}><span>Wi-Fi</span><span class="value">Opens the tablet's own page</span></button>
           <button class="item" onclick={() => native.openSystem("sound")}><span>Sound</span><span class="value">Opens the tablet's own page</span></button>

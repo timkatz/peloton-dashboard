@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Pure JVM. No device configuration, Android tools, server or persisted sessions.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+html=false
+if [[ ${1:-} == --html ]]; then html=true; shift; fi
+mode=""
+case "${1:-}" in
+  --prism) mode=--prism ;;
+  "") exec < "$root/bin/tread-demo.txt" ;;
+  -) ;;
+  *) echo 'Usage: bin/simulate-tread [--html] [- < synthetic-events.txt | --prism < tread.bin]' >&2; exit 2 ;;
+esac
+jdk=${JAVA_HOME:-}
+if [[ -z "$jdk" && -x /opt/homebrew/opt/openjdk@21/bin/javac ]]; then
+    jdk=/opt/homebrew/opt/openjdk@21
+fi
+out=$(mktemp -d)
+trap 'rm -rf -- "$out"' EXIT
+pkg=java/dev/local/workoutdash
+"${jdk:+$jdk/bin/}javac" -proc:none -d "$out" "$root/app/src/main/$pkg/TreadStats.java" \
+    "$root/app/src/main/$pkg/PrismFrame.java" "$root/app/src/test/$pkg/TreadSimulator.java"
+run_replay() { "${jdk:+$jdk/bin/}java" -cp "$out" dev.local.workoutdash.TreadSimulator ${mode:+"$mode"}; }
+if "$html"; then
+    run_replay > "$out/frames"
+    [[ -s "$out/frames" ]] || { echo 'Replay needs at least one event.' >&2; exit 2; }
+    # Only the validated simulator output is embedded. No raw input reaches HTML.
+    awk '/^\/\/ FRAMES$/ {while ((getline frame < frames) > 0) print frame ","; next} 1' \
+        frames="$out/frames" "$root/bin/tread-replay.html"
+else
+    run_replay
+fi

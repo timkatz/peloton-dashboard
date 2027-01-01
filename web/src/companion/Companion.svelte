@@ -1,7 +1,8 @@
 <script lang="ts">
+  import Count from "../lib/Count.svelte";
   // Everyone's workouts, on a phone or a computer.
   import { empty, workoutKey, type Shared, type SyncWorkout } from "../../../shared/sync";
-  import { buckets, cheer, COLORS, kindOf, nameOf, treadPeaks, dayStreak, thisWeek, total, weekStreak, type Measure, type Mode, type Span } from "../lib/activity";
+  import { buckets, cheer, COLORS, kindOf, nameOf, workoutMetrics, dayStreak, thisWeek, total, weekStreak, type Measure, type Mode, type Span } from "../lib/activity";
   import Avatar from "../lib/Avatar.svelte";
   import Icon from "../lib/Icon.svelte";
   import Sheet from "../lib/Sheet.svelte";
@@ -91,10 +92,10 @@
       <section class="top">
         <button class="tile goal" onclick={() => settings("people", person!.id)}>
           <svg viewBox="-50 -50 100 100" fill="none" stroke-width="12" stroke-linecap="round" transform="rotate(-90)"><circle r="43" stroke="rgba(255,255,255,0.22)" />{#if done}<circle r="43" stroke="#a6ff3d" pathLength="100" stroke-dasharray="{Math.min(100, (done / goal) * 100)} 200" />{/if}</svg>
-          <span class="big">{Math.round(done)}</span><span class="tile-state">of {goal} min this week</span>
+          <span class="big"><Count value={Math.round(done)} /></span><span class="tile-state">of {goal} min this week</span>
         </button>
-        <div class="tile"><span class="big">{streak}</span><span class="tile-state">{person.streak === "weeks" ? (streak === 1 ? "week at goal" : "weeks at goal") : streak === 1 ? "day streak" : "days in a row"}</span></div>
-        <div class="tile"><span class="big">{total(week, "miles").toFixed(1)}</span><span class="tile-state">miles this week</span></div>
+        <div class="tile"><span class="big"><Count value={streak} /></span><span class="tile-state">{person.streak === "weeks" ? (streak === 1 ? "week at goal" : "weeks at goal") : streak === 1 ? "day streak" : "days in a row"}</span></div>
+        <div class="tile"><span class="big"><Count value={total(week, "miles").toFixed(1)} /></span><span class="tile-state">miles this week</span></div>
         <div class="tile words"><b>{words.title}</b><span class="tile-state">{words.text}</span></div>
       </section>
       <div class="lower">
@@ -105,7 +106,7 @@
         <div class="seg">{#each [["days", "4 wk"], ["weeks", "12 wk"], ["months", "Year"], ["years", "All"]] as const as [id, name] (id)}<button aria-pressed={span === id} onclick={() => (span = id)}>{name}</button>{/each}</div>
         </div>
         <div class="legend"><span><i style="background: {COLORS.walk}"></i>Walks</span><span><i style="background: {COLORS.run}"></i>Runs</span>{#if others}<span><i style="background: {COLORS.other}"></i>Other</span>{/if}<em>{measure === "bpm" ? "Average BPM" : measure === "miles" ? "Miles" : "Minutes"} per {span.slice(0, -1)}</em></div>
-        <div class="plot"><Trend fill data={buckets(list, today, span, measure)} {span} {measure} goal={span === "weeks" && measure === "minutes" && show === "all" ? goal : undefined} />{#if !list.length}<p class="none">Your graph starts with your first workout.</p>{/if}</div>
+        <div class="plot"><Trend fill data={buckets(list, today, span, measure)} {span} {measure} goal={span === "weeks" && measure === "minutes" && show === "all" ? goal : undefined} />{#if !list.length}<p class="none">{everything.length ? "No workouts match this filter." : "Your graph starts with your first workout."}</p>{/if}</div>
       </section>
       <section class="panel log">
         <header><h2>Workouts</h2><button class="add" onclick={openAdd}>Add</button></header>
@@ -113,7 +114,7 @@
         {#each list.slice(-count).reverse() as w (w.at)}
           <div class="workout">
             <i style="background: {COLORS[kindOf(w)]}"></i>
-            <div><b title={nameOf(w)}>{nameOf(w)}</b>{#if treadPeaks(w)}<span>{treadPeaks(w)}</span>{/if}<span>{new Date(w.at).toLocaleDateString(undefined, new Date(w.at).getFullYear() === now.getFullYear() ? { weekday: "short", month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" })}</span></div>
+            <div><b title={nameOf(w)}>{nameOf(w)}</b>{#if workoutMetrics(w)}<span>{workoutMetrics(w)}</span>{/if}<span>{new Date(w.at).toLocaleDateString(undefined, new Date(w.at).getFullYear() === now.getFullYear() ? { weekday: "short", month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" })}</span></div>
             <div class="nums"><b>{w.minutes} min</b><span>{[w.miles && `${w.miles.toFixed(1)} mi`, w.bpm && `${w.bpm} BPM`].filter(Boolean).join(" · ")}</span></div>
             <button class:sure={asked === workoutKey(w)} onclick={() => { if (asked === workoutKey(w)) void change({ removed: [workoutKey(w)] }); else asked = workoutKey(w); }}>{asked === workoutKey(w) ? "Sure?" : "Delete"}</button>
           </div>
@@ -148,6 +149,7 @@
   :global(html), :global(body), :global(#app) { height: auto !important; min-height: 100%; overflow: visible !important; }
   :global(body) { background: #10241a; }
   .page { position: fixed; inset: 0; }
+  .page::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#080d2180, #080d2129 70%); }
   main { position: relative; box-sizing: border-box; max-width: 62rem; margin: 0 auto; padding: calc(1.2rem + env(safe-area-inset-top)) 1rem calc(2rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 1rem; color: #fff; }
   nav { display: flex; align-items: flex-start; gap: 1.1rem; overflow-x: auto; scrollbar-width: none; padding: 0.4rem; }
   .who { padding: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; font-size: 0.875rem; font-weight: 600; color: var(--ink-2); }
@@ -156,16 +158,18 @@
   .plus { width: 3.5rem; height: 3.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--glass-raised); }
   .gear { margin-left: auto; }
   .top { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.8rem; }
-  .top .tile { min-height: 8rem; gap: 0.2rem; }
+  .top .tile { text-shadow: 0 1px 4px #0004; background-color: #060b1f38; min-height: 8rem; gap: 0.2rem; }
+  .top .tile-state { color: #fffffff0; }
+  .who, .add { transition: transform var(--press); }
+  .who:active, .add:active { transform: scale(0.95); }
   .goal { grid-row: span 2; }
   .goal svg { width: 6.5rem; margin-bottom: 0.7rem; }
   .words { grid-column: span 2; min-height: 5rem !important; }
   .words b { font-size: 1.125rem; }
   .big { font-family: var(--font-rounded); font-size: 2.6rem; line-height: 1.1; font-weight: 600; }
   .panel { padding: 1.1rem; border-radius: var(--radius-tile); background: rgba(16, 18, 24, 0.72); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: inset 0 0 0 1px var(--hairline); --material: #1e1e25; }
-  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; margin-bottom: 0.6rem; border-radius: 0.75rem; background: var(--fill); }
-  .seg button { min-height: 2.6rem; border-radius: 0.62rem; background: none; font-size: 0.9375rem; font-weight: 600; }
-  .seg [aria-pressed="true"] { background: var(--fill-selected); }
+  .seg { margin-bottom: 0.6rem; }
+  .seg button { min-height: 2.75rem; }
   .legend { display: flex; gap: 1rem; margin: 0.8rem 0 0.5rem; font-size: 0.875rem; }
   .legend span { display: flex; align-items: center; gap: 0.4rem; }
   .legend em { margin-left: auto; font-style: normal; color: var(--label-2); }
@@ -196,7 +200,11 @@
   .none { position: absolute; inset: 0 0 1.6rem 3rem; margin: 0; display: grid; place-items: center; text-align: center; color: var(--label-2); }
   @media (min-width: 760px) { .top { grid-template-columns: repeat(4, 1fr); } .goal { grid-row: auto; } .goal svg { width: 5rem; margin-bottom: 0.4rem; } .words { grid-column: auto; } }
   /* A computer: everything on one screen. Only the list of workouts scrolls, inside its own panel. */
-  @media (min-width: 900px) and (min-height: 500px) {
+  @media (min-width: 760px) {
+    .segs { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 0.7rem; }
+    .seg { margin: 0; }
+  }
+  @media (min-width: 1000px) and (min-height: 500px) {
     main.full { height: 100dvh; max-width: 92rem; padding: 1rem 1.5rem 1.25rem; gap: 0.9rem; overflow: hidden; }
     nav { flex-shrink: 0; margin: -0.8rem -1rem; padding: 1rem 1.2rem; }
     .full nav .who { flex-direction: row; gap: 0.7rem; align-items: center; font-size: 1rem; }
@@ -211,9 +219,7 @@
     .big { font-size: clamp(1.9rem, 5dvh, 2.8rem); }
     .lower { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(20rem, 1fr); }
     .graph, .log { min-height: 0; display: flex; flex-direction: column; }
-    .segs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; }
-    .seg { margin: 0; }
-    .seg button { min-height: 2.2rem; padding: 0 0.3rem; font-size: 0.875rem; }
+    .seg button { min-height: max(2.2rem, 36px); padding: 0 0.1rem; font-size: 0.875rem; }
     .plot { flex: 1; min-height: 0; height: auto; }
     .rows { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; margin-top: 0.4rem; padding-right: 0.4rem; }
     .workout { min-height: 3.4rem; }

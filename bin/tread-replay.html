@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Stride · Offline Tread replay</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101717;color:#f5f8f7;font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{margin:6vh auto;padding:0 5%;max-width:950px}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font-weight:650;font-size:19px}
+small{letter-spacing:.11em;font-weight:700;font-size:12px;color:#a1ebbf}
+h1{font-size:clamp(30px,6vw,48px);letter-spacing:-.05em;margin:32px 0 4px}
+p,dt,footer{color:#adbfbb}
+p{margin:0 0 28px}
+dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 24px}
+dl div,section{border:1px solid #334542;background:#1a2626;border-radius:18px;padding:clamp(12px,3vw,23px)}
+dd{font-size:clamp(22px,4vw,37px);letter-spacing:-.04em;font-weight:600;margin:5px 0 0}
+button{border:0;border-radius:12px;background:#a1ebbf;color:#11241d;font:inherit;font-weight:650;padding:11px 20px;cursor:pointer}
+input{width:100%;margin:24px 0;accent-color:#a1ebbf;cursor:pointer}
+#state{color:#ffe196}
+footer{font-size:14px;margin-top:18px}
+@media(max-width:650px){dl{grid-template-columns:repeat(2,1fr)}main{margin:4vh auto}dt{font-size:14px}}
+</style>
+<main>
+<header>Stride <small>OFFLINE SIMULATION</small></header>
+<h1>Tread replay</h1>
+<p>Synthetic readings only. Nothing connects to a treadmill or saves a workout.</p>
+<section aria-label="Playback">
+<nav><button id="play">Play replay</button><strong id="event"></strong><span id="time"></span></nav>
+<input type="range" id="seek" min="0" step="1" value="0" aria-label="Event number">
+<footer><span id="timer"></span><span id="state"></span></footer>
+</section>
+<dl>
+<div><dt>Speed · mph</dt><dd id="mph"></dd></div>
+<div><dt>Incline · %</dt><dd id="grade"></dd></div>
+<div><dt>Distance · mi</dt><dd id="miles"></dd></div>
+<div><dt>Peak · mph</dt><dd id="peak_mph"></dd></div>
+<div><dt>Peak incline · %</dt><dd id="peak_grade"></dd></div>
+<div><dt>Simulated key</dt><dd id="key"></dd></div>
+</dl>
+<footer>— means no reading. The key label comes from the test file and never enters the recorder.</footer>
+</main>
+<script>
+const frames = [
+// FRAMES
+];
+const el = id => document.getElementById(id);
+const seek = el("seek"), play = el("play");
+let index = 0, timeout;
+function render(i) {
+  index = i;
+  seek.value = i;
+  const f = frames[i], r = f.readings;
+  el("event").textContent = (i+1) + " / " + frames.length + " · " + f.event;
+  el("time").textContent = (f.ms/1000).toFixed(2) + " s";
+  el("timer").textContent = f.timerRunning ? "Timer running" : "Timer stopped";
+  el("state").textContent = r.partial ? "Partial data" : r.mph != null ? "Receiving samples" : "No live sample";
+  el("key").textContent = f.syntheticKey;
+  for (const name of ["mph","grade","miles","peak_mph","peak_grade"])
+    el(name).textContent = r[name] == null ? "—" : r[name].toFixed(name === "miles" ? 4 : 1);
+}
+function pause() {
+  clearTimeout(timeout);
+  timeout = undefined;
+  play.textContent = index === frames.length-1 ? "Replay" : "Play replay";
+}
+function advance() {
+  if (index === frames.length-1) return pause();
+  play.textContent = "Pause replay";
+  const gap = frames[index+1].ms - frames[index].ms;
+  timeout = setTimeout(() => {render(index+1); advance()}, Math.min(gap,2147483647));
+}
+seek.max = frames.length-1;
+seek.oninput = () => {render(Number(seek.value)); pause()};
+play.onclick = () => {
+  if (timeout !== undefined) return pause();
+  if (index === frames.length-1) render(0);
+  advance();
+};
+if (frames.length) render(0);
+else {play.disabled = seek.disabled = true; el("event").textContent = "Generate with bin/simulate-tread --html"}
+</script>
+</html>

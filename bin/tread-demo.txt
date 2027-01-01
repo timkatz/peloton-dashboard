@@ -1,0 +1,16 @@
+# ms     event     mph  grade  miles   synthetic key
+0        begin
+100      sample    0    0      0       unknown
+1100     sample    2    1      0.0005  in
+3100     sample    3    6      0.002   in
+5100     sample    3    6      0.0035  in
+5400     pause
+6800     sample    4    8      0.005   unknown
+8000     resume
+8100     sample    2    1      0.006   in
+9000     sample    2    0      -       unknown
+10000    disconnect
+16000    tick
+17000    sample    1    0      0.010   unknown
+18000    sample    0    0      0.0102  out
+19000    finish

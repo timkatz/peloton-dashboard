@@ -1,0 +1,14 @@
+# Optional override. Mount only the connector's private export directory.
+services:
+  companion:
+    environment:
+      PELOTON_FEED: /run/peloton/completed.json
+      PELOTON_PROFILE: ${PELOTON_PROFILE:?Choose a Stride person ID}
+      PELOTON_ACCOUNT_SHA256: ${PELOTON_ACCOUNT_SHA256:?Pin a Peloton account fingerprint}
+    volumes:
+      - type: bind
+        source: ${PELOTON_EXPORT_DIR:?Set an absolute private export directory}
+        target: /run/peloton
+        read_only: true
+        bind:
+          create_host_path: false
