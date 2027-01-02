@@ -140,10 +140,12 @@ async function test() {
     await shot("spotify-setup");
     let challenge, invalid = true, exchanges = 0;
     const commands = [];
+    let reads = 0, limitedAt = 0;
     await page.route("https://accounts.spotify.com/authorize**", route => {
       const q = new URL(route.request().url()).searchParams;
       assert.equal(q.get("redirect_uri"), companion + "/");
       assert.equal(q.get("code_challenge_method"), "S256");
+      assert.equal(q.get("scope"),"user-read-currently-playing user-modify-playback-state");
       challenge = q.get("code_challenge");
       const state = invalid ? "wrong" : q.get("state");
       return route.fulfill({status:302, headers:{location:companion + "/?code=fixture&state=" + state}});
@@ -162,7 +164,11 @@ async function test() {
       const r = route.request();
       assert.equal(r.headers().authorization,"Bearer fixture-access");
       const action = new URL(r.url()).pathname.split("/").pop();
-      if (action === "currently-playing") return route.fulfill({json:{item:{name:"Demo track"},is_playing:true}});
+      if (action === "currently-playing" && ++reads === 1) {
+        limitedAt = Date.now();
+        return route.fulfill({status:429,headers:{"Access-Control-Expose-Headers":"Retry-After","Retry-After":"1"}, json:{error:{status:429}}});
+      }
+      if (action === "currently-playing") return route.fulfill({json:{item:{name:"Demo track",type:"track",external_urls:{spotify:"https://open.spotify.com/track/fixture"}},is_playing:true}});
       commands.push([action,r.method()]);
       return route.fulfill({status:204});
     });
@@ -173,15 +179,33 @@ async function test() {
     await click("Connect Spotify");
     await page.getByText("Playing · Demo track").waitFor();
     assert.equal(exchanges,2);
+    assert.ok(Date.now()-limitedAt >= 990);
+    await click("Refresh");
+    await page.getByText("Playing · Demo track").waitFor();
+    assert.equal(reads,2);
     assert.equal(page.url(),companion + "/");
     assert.ok(await page.evaluate(() => !JSON.stringify(localStorage).includes("fixture-") && document.documentElement.scrollWidth <= innerWidth));
     await page.waitForTimeout(400);
     await shot("spotify-controls");
+    assert.equal(await page.locator(".accounts [role=status] a").getAttribute("href"),"https://open.spotify.com/track/fixture");
     for (const name of ["Next","Pause","Play","Previous"]) {
       await page.getByRole("button",{ name: new RegExp("^"+name+"$","i") }).click();
       await page.getByText("Playing · Demo track").waitFor();
     }
     assert.deepEqual(commands,[["next","POST"],["pause","PUT"],["play","PUT"],["previous","POST"]]);
+    let quotaCalls = 0;
+    await page.route("https://api.spotify.com/v1/me/player/next", route => {
+      quotaCalls++;
+      return route.fulfill({status:429, headers:{"Access-Control-Expose-Headers":"Retry-After","Retry-After":"90"}, json:{error:{reason:"QUOTA_EXCEEDED"}}});
+    });
+    for (let n=0; n<2; n++) {
+      await page.getByRole("button",{name:/^next$/i}).click();
+      await page.getByText(/Spotify quota exhausted/).waitFor();
+    }
+    assert.equal(quotaCalls,1);
+    await page.route("https://api.spotify.com/v1/me/player/play", route => route.fulfill({status:403,json:{error:{status:403}}}));
+    await page.getByRole("button",{name:/^play$/i}).click();
+    await page.getByText(/app owner has Premium/).waitFor();
     await click("Disconnect");
     assert.ok(await page.evaluate(() => !JSON.stringify(sessionStorage).includes("fixture-")));
     assert.ok(!JSON.stringify(await (await fetch(companion+"/api/all")).json()).includes("fixture-"));

@@ -462,7 +462,11 @@ track and control playback on your active Spotify device.
 
 1. Copy the redirect URI shown under **Set up Spotify**. Register a Web API app
    in the [Spotify developer dashboard](https://developer.spotify.com/dashboard)
-   and save that exact URI. Use an account with access to the app.
+   and add that exact URI under **Settings → Redirect URIs**. Check the Web API
+   tier in Overview. For Personal use, the owner needs Premium and can add
+   up to five other users under **User Management**. Each listener controlling
+   playback needs Premium. For local testing use an explicit loopback IP with
+   a port. Spotify does not accept localhost.
 2. Paste the public Client ID in Stride and choose **Connect Spotify**.
    Approve access on Spotify. Never enter a client secret in Stride.
 3. Start playback in Spotify on the desired device. Use **Refresh** to check

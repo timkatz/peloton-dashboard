@@ -99,3 +99,17 @@ From reading Peloton's app code. Not yet proven with a live workout.
   offline TreadStats test and assembleDebug. Verify the tag points to the
   tested commit. Distinguish demo tests from real-device results. Never
   publish a debug-signed APK. Publishing does not authorize installation.
+
+## Spotify companion integration
+
+- Follow [Build with Agents](https://developer.spotify.com/personal/documentation/web-api/tutorials/building-with-ai).
+  Default to Personal until the developer confirms the tier in Dashboard.
+  Never infer it from a Client ID. Verify endpoints and schemas against the
+  [Personal OpenAPI spec](https://developer.spotify.com/reference/web-api/open-api-schema-personal.yaml).
+- Keep PKCE, exact HTTPS or explicit loopback redirects with a port, minimal
+  scopes and tab-local authorization. Never put client secrets or tokens in
+  settings, exports, logs, tests with real accounts, or the repository.
+- Explain Personal allowlists and Premium requirements. Honor Retry-After,
+  never auto-retry QUOTA_EXCEEDED, and never replay playback commands.
+  Attribute and link Spotify metadata, retain it only as needed, and never
+  send Spotify content to AI or machine learning systems.
