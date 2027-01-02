@@ -75,49 +75,82 @@ final class CompanionKeyboard {
         site = name;
         deadline = SystemClock.elapsedRealtime() + 90000;
         final int id = ++request;
-        if (!ready(id)) { cancel(); return; }
+        if (!ready(id)) { notice("Return to the sign-in page and try Keyboard again."); cancel(); return; }
+        showPanel();
+        label.setText("Tap the email, username or password box on this page.\nYour 10-digit Stride code will appear here.");
         final String nonce = UUID.randomUUID().toString(), origin = "https://" + host;
-        handler.postDelayed(this::cancel, 90000);
+        handler.postDelayed(() -> {
+            if (id == request) {
+                notice(kind == null ? "No supported field found. Use the tablet keyboard or choose email sign-in." : "Code expired. Tap Keyboard for another.");
+                cancel();
+            }
+        }, 90000);
         try (BufferedReader in = new BufferedReader(new InputStreamReader(
                 activity.getAssets().open("field.js"), StandardCharsets.UTF_8))) {
             StringBuilder code = new StringBuilder();
             for (String line; (line = in.readLine()) != null;) code.append(line).append('\n');
-            web.evaluateJavascript(code + "(" + JSONObject.quote(nonce) + "," + JSONObject.quote(origin) + ")", ok -> {
-                if (!ready(id)) return;
-                if (!"true".equals(ok)) {
-                    notice("Tap an email, username or password field first.");
+            String script = code + "(" + JSONObject.quote(nonce) + "," + JSONObject.quote(origin) + ")";
+            findField(web, id, script, nonce, origin);
+        } catch (java.io.IOException ignored) {
+            notice("Keyboard couldn’t start. Use the tablet keyboard.");
+            cancel();
+        }
+    }
+
+    private void findField(WebView web, int id, String script, String nonce, String origin) {
+        if (id != request) return;
+        if (!ready(id)) { cancel(); return; }
+        web.evaluateJavascript(script, ok -> {
+            if (id != request) return;
+            if (!ready(id)) { cancel(); return; }
+            if (!"true".equals(ok)) {
+                handler.postDelayed(() -> findField(web, id, script, nonce, origin), 450);
+                return;
+            }
+            label.setText("Connecting to companion…");
+            handler.postDelayed(() -> {
+                if (id == request && kind == null) {
+                    notice("The field didn’t connect. Tap the email box and try Keyboard again.");
                     cancel();
-                    return;
                 }
-                WebMessagePort[] pair = web.createWebMessageChannel();
-                channel = pair[0];
-                channel.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
-                    @Override public void onMessage(WebMessagePort port, WebMessage message) {
-                        if (id != request || port != channel) return;
-                        String value = message.getData();
-                        if (!ready(id) || kind != null || !("account".equals(value) || "password".equals(value))) {
-                            cancel();
-                            return;
-                        }
-                        kind = value;
-                        showPanel();
-                        dash.evaluateJavascript("window.startKeyboard?.(" + id + "," + JSONObject.quote(site) + ","
-                            + JSONObject.quote(host) + "," + JSONObject.quote(kind) + ")", null);
+            }, 5000);
+            WebMessagePort[] pair = web.createWebMessageChannel();
+            channel = pair[0];
+            channel.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+                @Override public void onMessage(WebMessagePort port, WebMessage message) {
+                    if (id != request || port != channel) return;
+                    String value = message.getData();
+                    if (!ready(id) || kind != null || !("account".equals(value) || "password".equals(value))) {
+                        cancel();
+                        return;
                     }
-                });
-                web.postWebMessage(new WebMessage(nonce, new WebMessagePort[]{pair[1]}), Uri.parse(origin));
+                    kind = value;
+                    handler.removeCallbacksAndMessages(null);
+                    deadline = SystemClock.elapsedRealtime() + 90000;
+                    handler.postDelayed(() -> {
+                        if (id == request) { notice("Code expired. Tap Keyboard for another."); cancel(); }
+                    }, 90000);
+                    dash.evaluateJavascript("window.startKeyboard?.(" + id + "," + JSONObject.quote(site) + ","
+                        + JSONObject.quote(host) + "," + JSONObject.quote(kind) + ")", null);
+                }
             });
-        } catch (java.io.IOException ignored) { cancel(); }
+            web.postWebMessage(new WebMessage(nonce, new WebMessagePort[]{pair[1]}), Uri.parse(origin));
+        });
     }
 
     void code(int id, String value) {
         if (!ready(id) || kind == null || pending != null) return;
         if (value == null || !value.matches("[0-9]{10}")) {
-            notice("Check tablet pairing, close any Stride timer and try again.");
+            notice(switch (value == null ? "" : value) {
+                case "timer" -> "Finish your Stride timer before using Keyboard.";
+                case "unpaired" -> "Pair this tablet in Stride Settings → Companion first.";
+                case "expired" -> "Code expired. Tap Keyboard for another.";
+                default -> "Can’t reach the companion. Check your connection and pairing.";
+            });
             cancel();
             return;
         }
-        label.setText(host + "   ·   " + kind + "\nCompanion code   " + value.substring(0,5) + " " + value.substring(5));
+        label.setText(host + "   ·   " + kind + "\nEnter this in the companion:   " + value.substring(0,5) + " " + value.substring(5));
     }
 
     void receive(int id, String value) {

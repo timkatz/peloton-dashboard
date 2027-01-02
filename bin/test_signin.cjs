@@ -85,7 +85,7 @@ async function test() {
     await click("Sign in to Peloton");
     assert.equal(await page.locator(".signin input").count(), 0);
     await click("Sign in to Spotify");
-    await page.getByLabel("Tablet code").fill(await tablet.evaluate(() => window.pairCode));
+    await page.getByLabel("Stride code").fill(await tablet.evaluate(() => window.pairCode));
     await click("Connect");
     const password = page.getByLabel("Password for accounts.spotify.com");
     assert.equal(await password.getAttribute("type"), "password");
@@ -124,7 +124,25 @@ async function test() {
       return [accepted === value, denied === "", !begin("request",location.origin)];
     }, [script, sample]);
     assert.deepEqual(result, [true,true,true]);
+    const focused = await page.evaluate(source => {
+      const begin = (0,eval)(source);
+      const field = document.createElement("input");
+      field.placeholder = "Email or username";
+      document.body.append(field);
+      const before = begin("fixture", location.origin);
+      field.focus();
+      const ready = begin("fixture", location.origin);
+      field.blur();
+      field.autocomplete = "one-time-code";
+      field.focus();
+      return [before, ready, begin("fixture", location.origin)];
+    }, script);
+    assert.deepEqual(focused, [false, true, false]);
     await page.goto(companion + "/#apps");
+    await click("Sign in to Plex");
+    await page.getByText(/the email sign-in option/).waitFor();
+    assert.equal(await page.locator(".signin a").count(), 0);
+    await shot("plex-help");
     await click("Sign in to Netflix");
     assert.equal(await page.locator(".signin a").count(), 0);
     await click("Sign in to Spotify");

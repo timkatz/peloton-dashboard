@@ -6,10 +6,10 @@
     if (location.origin !== origin || window !== top || !document.hasFocus() ||
         field !== document.activeElement || !(field instanceof HTMLInputElement) ||
         field.disabled || field.readOnly || !field.getClientRects().length ||
-        field.autocomplete === "new-password") return "";
+        /new-password|one-time-code|cc-/i.test(field.autocomplete)) return "";
     if (field.type === "password") return "password";
     if (field.type === "email" || (field.type === "text" &&
-        /email|username|login|identifier/i.test([field.name, field.id, field.autocomplete].join(" ")))) return "account";
+        /e-?mail|user.?name|login|identifier/i.test([field.name, field.id, field.autocomplete, field.placeholder, field.getAttribute("aria-label")].join(" ")))) return "account";
     return "";
   }
   const initial = kind();

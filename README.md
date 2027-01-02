@@ -513,9 +513,13 @@ on the same tablet can use a website after you sign in.
 - For a **tablet app**, follow the provider's instructions. Use a device
   link only if that app offers a code. Peloton handles its own sign-in.
 - For a **website**, both Stride builds need the keyboard update. With
-  the Stride timer closed, tap an email, username or password field on
-  the tablet and choose **Keyboard**. Type the displayed 10-digit code
-  into the companion. Check the destination domain and field type before
+  the Stride timer closed, open the sign-in form on the tablet. For
+  Plex Web, choose email sign-in. Tap **Keyboard** on the Stride toolbar
+  and tap inside an email, username or password field. You can also tap
+  the field first. Read the 10 digits at the top of the tablet and enter
+  them under **Apps & sign-in → Sign in** beside the same website in the
+  companion. The code comes from Stride on the tablet. Plex TV linking
+  is separate. Check the destination domain and field type before
   typing. Choose **Send to tablet**, then tap **Insert** on the tablet.
   Each field needs a new code. Submit the form on the provider's page.
 

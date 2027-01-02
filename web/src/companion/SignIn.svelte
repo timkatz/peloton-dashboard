@@ -80,11 +80,22 @@
   {#if id === "com.netflix.mediaclient"}
     <p>Sign in directly on the tablet. This Android mobile app doesn’t use Netflix TV pairing.</p>
   {:else if website}
-    <strong>Companion keyboard</strong>
+    <strong>Type from this device</strong>
     {#if !window.isSecureContext || !window.crypto.subtle}
       <p>Open the companion over HTTPS to use the keyboard.</p>
     {:else}
-      <p>In {name} on your tablet, tap a sign-in field and choose <b>Keyboard</b>. Each code works for one field.</p>
+      {#if !target}
+        <ol>
+          <li>On the Tread, open {name} and choose {brand === "plex" ? "the email sign-in option" : "Sign in"}.</li>
+          <li>Tap <b>Keyboard</b> on the Stride toolbar, then tap inside the email or password box.</li>
+          <li>Enter the <b>10-digit Stride code</b> shown at the top of the Tread. It lasts 90 seconds.</li>
+        </ol>
+        <details><summary>No code?</summary>
+          <p>Finish any Stride timer and check Settings → Companion on the tablet. Tap directly inside the sign-in box. If the site uses a separate window or another provider, use the on-screen keyboard instead.</p>
+        </details>
+      {:else}
+        <p>Check the address, send one field, then tap <b>Insert</b> on the Tread. Repeat with a new code for the next field.</p>
+      {/if}
       <form onsubmit={e => { e.preventDefault(); void submit(); }} autocomplete="off">
         {#if target}
           <label>{target.kind === "password" ? "Password" : "Email or username"} for {target.host}
@@ -94,8 +105,8 @@
           <button class="action" disabled={busy}>Send to tablet</button>
           <button type="button" class="cancel" onclick={() => reset()}>Cancel</button>
         {:else}
-          <label>Tablet code
-            <input type="text" inputmode="numeric" placeholder="00000 00000" value={code} disabled={busy}
+          <label>Stride code from the Tread
+            <input type="text" inputmode="numeric" placeholder="10 digits" value={code} disabled={busy}
               oninput={e => { code = e.currentTarget.value.replace(/\s/g, ""); }} required autocomplete="off" />
           </label>
           <button class="action" disabled={busy || !/^\d{10}$/.test(code)}>Connect</button>
@@ -111,9 +122,9 @@
   {:else}
     <p>Choose <b>Sign in</b> in the {name} app on the tablet. If it shows a device code, enter it on {name}’s site. Otherwise, sign in directly in the app.</p>
   {/if}
-  {#if url}
+  {#if url && !website}
     <a href={url} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
-      {brand === "firefox" ? "Pair Firefox" : website ? "Have a device code?" : "Enter a device code"}
+      {brand === "firefox" ? "Pair Firefox" : "Enter a device code"}
       <span>{new URL(url).hostname.replace(/^www\./, "")} ↗</span>
     </a>
   {/if}
@@ -121,6 +132,9 @@
 
 <style>
   .signin { padding: .9rem 1.1rem 1rem; background: #0a84ff0b; display: grid; gap: .63rem; box-shadow: inset 0 1px 0 #ffffff12; }
+  ol { padding-left:1.2rem; margin:0; line-height:1.45; font-size:.95rem; }
+  li+li { margin-top:.35rem; }
+  summary { cursor:pointer; color:#86caff; }
   .signin strong { font-weight: 620; }
   .signin p, .signin small { color: #c4c5cd; padding: 0; margin: 0; line-height: 1.45; font-size: .92rem; }
   .signin small { font-size: .82rem; color: var(--label-2); }

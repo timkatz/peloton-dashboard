@@ -44,6 +44,7 @@ window.startKeyboard = async (request: number, site: Site, host: string, kind: T
   } catch { /* Do not log a sign-in request or response. */ }
   if (current === generation) {
     window.stopKeyboard?.();
-    native.keyboardCode?.(request, "");
+    native.keyboardCode?.(request, session.active ? "timer" : !companion.key ? "unpaired" :
+      Date.now() >= until ? "expired" : "unavailable");
   }
 };

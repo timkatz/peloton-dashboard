@@ -1,4 +1,4 @@
-import { song, type Song } from "../../../shared/music";
+import { playback, type Song } from "../../../shared/music";
 import { allowedRedirect, limited, SpotifyError } from "./spotifyLimits";
 // Browser-only Spotify authorization. Never add tokens to shared preferences.
 const pending = "stride.spotify.pending";
@@ -106,15 +106,7 @@ export async function player(action: Action): Promise<Playback> {
   if (!read) return {text:""};
   const {item, is_playing} = await res.json();
   if (generation !== current) throw Error();
-  const link = item?.external_urls?.spotify;
-  const url = typeof link === "string" && /^https:\/\/open\.spotify\.com\/(track|episode)\/[a-zA-Z0-9]+$/.test(link)
-    && (item.type === "track" || item.type === "episode") ? link : undefined;
-  const episode = item?.type === "episode";
-  const images = episode ? item.images : item?.album?.images;
-  const artist = episode ? item.show?.name : item?.artists?.map((a: {name:string}) => a.name).join(", ");
-  const currentSong = song({ title:item?.name, artist:artist ?? "", url, playing:is_playing,
-    image:images?.find((i:{width:number}) => i.width >= 200 && i.width <= 400)?.url ?? images?.[0]?.url });
-  const value = { song:currentSong, text: (is_playing ? "Playing" : "Paused") + " · " + (url && item.name || "Spotify"), url };
+  const value = playback(item, is_playing);
   cache = { value, until: Date.now() + 4000 };
   setTimeout(() => { if (cache && cache.until <= Date.now()) cache = undefined; }, 4000);
   return value;
