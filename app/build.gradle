@@ -13,8 +13,8 @@ android {
         // Sideloaded on Android 10 Tread tablets, outside Google Play.
         //noinspection ExpiredTargetSdkVersion
         targetSdk 29
-        versionCode 22
-        versionName '2027.01.01.9'
+        versionCode 23
+        versionName '2027.01.01.10'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

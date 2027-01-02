@@ -138,6 +138,33 @@ async function test() {
       return [before, ready, begin("fixture", location.origin)];
     }, script);
     assert.deepEqual(focused, [false, true, false]);
+    // Intercept all Plex traffic. Only the embedded, same-origin form may receive input.
+    await page.route("https://app.plex.tv/**", route => route.fulfill({
+      contentType:"text/html", body:new URL(route.request().url()).pathname === "/form"
+        ? '<input type="email"><input type="password">'
+        : '<iframe src="/form"></iframe><iframe src="https://form.test/"></iframe>'
+    }));
+    await page.goto("https://app.plex.tv/");
+    const embedded = page.frameLocator("iframe").first();
+    for (const type of ["email", "password"]) {
+      const input = embedded.locator("input[type=" + type + "]");
+      await input.focus();
+      const kind = await page.evaluate(async ([source, value]) => {
+        if (!(0,eval)(source)("fixture",location.origin)) return "missing";
+        const {port1,port2} = new MessageChannel();
+        const result = new Promise(resolve => { port1.onmessage = e => resolve(e.data); });
+        window.postMessage("fixture", location.origin, [port2]);
+        const kind = await result;
+        port1.postMessage(value);
+        return kind;
+      }, [script, sample]);
+      assert.equal(kind, type === "email" ? "account" : "password");
+      await page.waitForFunction(({type, sample}) =>
+        document.querySelector("iframe").contentDocument.querySelector("input[type="+type+"]").value === sample,
+        {type, sample});
+    }
+    await page.frameLocator("iframe").last().locator("input[type=password]").focus();
+    assert.equal(await page.evaluate(source => (0,eval)(source)("fixture",location.origin), script), false);
     await page.goto(companion + "/#apps");
     await click("Sign in to Plex");
     await page.getByText(/the email sign-in option/).waitFor();
