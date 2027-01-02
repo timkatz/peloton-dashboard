@@ -276,6 +276,7 @@ final class TreadStats {
         boolean fresh = isFresh(now) && !expired(now);
         if (!automatic && count == 0 && !fresh) return "{}";
         String progress = automatic ? "\"autoMs\":" + activeMs + ",\"autoState\":\"" + autoState(now) + "\"," : "";
+        if (watching && fresh && baseline) progress += "\"detectionReady\":true,";
         if (watching && activeMs >= 1000) progress += "\"motionAgoMs\":" + (now - firstMotion) + ",";
         if (automatic && confirmedRest) progress += "\"confirmedRest\":true,";
         String totals = count == 0 ? "" : "\"miles\":" + miles + ",\"peak_mph\":" + peakSpeed

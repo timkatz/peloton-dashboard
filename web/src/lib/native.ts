@@ -5,7 +5,7 @@ export interface Heart { state: "off" | "searching" | "connecting" | "live" | "b
 export interface Audio { open: boolean; app: string; playing: boolean; title: string; author: string; art: string }
 
 export interface Readings {
-  motionAgoMs?: number; confirmedRest?: boolean;
+  detectionReady?: boolean; motionAgoMs?: number; confirmedRest?: boolean;
   autoMs?: number; autoState?: "waiting" | "recording" | "paused" | "expired";
   mph?: number; grade?: number; miles?: number; peak_mph?: number; peak_grade?: number; partial?: boolean;
 }

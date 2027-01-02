@@ -155,7 +155,7 @@
   <div class="body">
     <div class="stats scene-glass">
       <div class="heart"><span>Heart rate</span><b>{pulse.state === "live" && pulse.bpm ? pulse.bpm : "—"}</b> bpm</div>
-      <div class="orb glass-edge distance"><b>{tread.miles?.toFixed(2) ?? "—"}</b><span>Observed miles</span></div>
+      <div class="orb glass-edge distance"><b>{tread.miles && tread.miles < .01 ? "<0.01" : tread.miles?.toFixed(2) ?? "—"}</b><span>Observed miles</span></div>
       <div class="orb glass-edge speed">
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <circle cx="50" cy="50" r="46" pathLength="100" stroke="#ffffff35" stroke-dasharray="75 100"/>
@@ -172,12 +172,13 @@
       <div class="last"><span>Last lap</span>{previous ? duration(previous - (session.laps.at(-2) ?? 0)) : "—"}</div>
     </div>
   </div>
-  {#if !session.on || session.auto}
+  {#if session.handsFree}
+    <p>{!session.on ? "Timer paused" : tread.confirmedRest ? "Hands-free · Saves after two minutes without progress" :
+      tread.autoState === "recording" ? "Hands-free · Recording" : "Hands-free · Waiting for distance"}</p>
+  {:else if !session.on || session.auto}
     <p>{!session.on ? "Timer paused" : tread.autoState === "recording" ? "Auto recording" : seconds ? "Auto paused · Waiting for distance" : "Auto record · Waiting for distance"}</p>
   {/if}
-  {#if session.handsFree}
-    <p>{!session.on ? "Resume to continue hands-free recording." : tread.confirmedRest ? "No movement detected · Saving after two minutes without progress" : "Hands-free · Finish to review before saving"}</p>
-  {:else if session.auto}
+  {#if session.auto && !session.handsFree}
     <div class="reader">
       <div>
         <strong>Auto record · {session.on ? "This workout only" : "Paused"}</strong>
@@ -187,7 +188,7 @@
         <button onclick={() => { if (bar) toggleBar(); useManualTimer(); }}>Use manual timer</button>
       {/if}
     </div>
-  {:else if sourcesOpen && session.on && hasRelay && !sharing.active}
+  {:else if sourcesOpen && manual && hasRelay && !sharing.active}
     <div class="reader" aria-label="Peloton readings">
       <div>
         <strong>{live ? "Workout Services" : showPrism ? "Prism" : receiving ? "AfferFree" : forwarded ? "Peloton relay" : "No current readings"} · Safety key unknown</strong>

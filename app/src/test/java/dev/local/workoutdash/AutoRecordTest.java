@@ -90,7 +90,11 @@ public class AutoRecordTest {
     }
     @Test public void handsFreeCanWaitThenClaimWithoutLosingTheFirstInterval() {
         stats.watchMovement(true, 0);
+        sample(230000, 0, 6, Double.NaN);
+        assertFalse(stats.snapshot(230000).contains("detectionReady"));
         sample(240000, 0, 6, 2);
+        assertTrue(stats.snapshot(240000).contains("detectionReady"));
+        assertFalse(stats.snapshot(245001).contains("detectionReady"));
         sample(241000, 3, 1, 2);
         sample(242000, 3, 1, 2);
         assertFalse(stats.claimMovement(12));

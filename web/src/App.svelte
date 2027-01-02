@@ -70,6 +70,7 @@
   // A workout under way always shows, even when its widget was turned off.
   let widgets = $derived<WidgetId[]>(session.active && !prefs.widgets.includes("start") ? ["start", ...prefs.widgets] : prefs.widgets);
   let weekly = $derived(thisWeek(history.list, today));
+  let weeklyMiles = $derived(total(weekly, "miles"));
   let cards = $derived([...widgets.filter(id => id !== "heart" && id !== "weather"), ...(widgets.includes("trails") ? [] : ["trails" as const])]);
   let chips = $derived(widgets.filter(id => id === "heart" || id === "weather"));
   let forecastOpen = $state(false);
@@ -251,14 +252,14 @@
         {:else}
           <div class="tile feature">
             <h2>{prefs.mode === "run" ? "Free run" : prefs.mode === "walk" ? "Free walk" : "Workout"}</h2>
-            <span class="sub">{weekly.length} {weekly.length === 1 ? "workout" : "workouts"} this week · {total(weekly, "miles").toFixed(1)} mi</span>
+            <span class="sub">{weekly.length} {weekly.length === 1 ? "workout" : "workouts"} this week · {weeklyMiles > 0 && weeklyMiles < .01 ? "<0.01" : weeklyMiles.toFixed(weeklyMiles > 0 && weeklyMiles < .1 ? 2 : 1)} mi</span>
             <div class="actions">
               <button class="go" onclick={() => start()}><Icon name="play" size="1.12rem" />{START[prefs.mode]}</button>
               {#if !demo && isTread && native.recordAutomatic}
                 <button class="auto" onclick={() => start(true)}>Auto record</button>
               {/if}
             </div>
-            <div class="hint"><span>{watchOwner ? (tread.mph == null || tread.grade == null ? "Hands-free · No feed" : "Hands-free · Ready") : liveStart ? "Timer + live metrics" : "Starts the timer"}</span>
+            <div class="hint"><span>{watchOwner ? (tread.detectionReady ? "Hands-free · Ready" : "Hands-free · No feed") : liveStart ? "Timer + live metrics" : "Starts the timer"}</span>
               {#if liveStart}<button onclick={() => start(false, true)}>Timer only</button>{/if}
             </div>
           </div>

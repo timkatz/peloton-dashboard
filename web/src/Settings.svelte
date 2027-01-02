@@ -92,7 +92,7 @@
                 disabled={session.active} onclick={() => set(() => prefs.handsFree = !prefs.handsFree)}></button>
             </div>
           </div>
-          <p>On this Tread only. With {me().name} selected, Stride listens for speed and distance from Peloton, even while another app is open. It saves after a measured stop and two minutes without progress. If no readings arrive, use Start walk or Start run instead.</p>
+          <p>For this profile on this Tread only. Stride listens for speed, incline and distance from Peloton, even while another app is open. It saves after a measured stop and two minutes without progress. If no readings arrive, use Start walk or Start run instead.</p>
         {/if}
         <div class="group"><span class="label">Picture</span>
           <div class="section">

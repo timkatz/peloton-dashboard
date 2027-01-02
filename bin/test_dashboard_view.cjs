@@ -394,7 +394,7 @@ async function testHandsFree(dash, page) {
   await dash.waitForFunction(()=>window.claimed && window.autoOn);
   assert.ok(!await dash.evaluate(()=>window.liveStarts));
   await feed(frames[6]);
-  await dash.getByText(/Saving after two minutes/).waitFor();
+  await dash.getByText(/Saves after two minutes/).waitFor();
   assert.equal(await count(),before);
   await feed(frames[7]);
   await dash.getByText(/saved · View activity/).waitFor();
