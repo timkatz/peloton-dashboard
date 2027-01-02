@@ -454,6 +454,39 @@ A paired tablet adds back any workouts it still has.
 
 Tablets talk to the companion over plain http on your home network. The tablet port answers only to a pairing code or a paired tablet. Without the companion the dashboard works the same, and it catches up when the companion is back.
 
+### App catalog
+
+In **Settings → Dock & Apps → App catalog**, search by name or filter to
+**Available**. Pin a shortcut for this profile or open it on the tablet.
+The companion shows the most recently synced app list. A shortcut does
+not install software. Only enter TV codes displayed by the provider itself.
+
+[ViewTube](https://github.com/Astrionix/ViewTube/tree/v1.16.1) is an optional
+unofficial client. Its touch interface launched signed out in landscape on
+one Tread. Prefer signed-out use. It declares microphone, overlay and package
+installation permissions and permits cleartext traffic and backups. YouTube
+Web remains separate. Google sign-in is unverified.
+
+The tested Android 10 tablet has no Play Store, Google Play Services or TV
+features. Video decoders and a Widevine service alone do not confirm playback.
+[Disney+](https://help.disneyplus.com/article/disneyplus-en-il-android-mobile-devices)
+and [Hulu](https://help.hulu.com/article/hulu-supported-android?language=en_US)
+use Google Play for Android distribution. [HBO Max](https://help.hbomax.com/us/Answer/Detail/000002506)
+requires a supported certified device and store installation.
+[Prime Video](https://www.primevideo.com/help?nodeId=GQDJBTL3CFLLKPBV)
+offers activation on supported players. None of these four native clients
+was installed or tested for playback on this device.
+
+### Workout charts
+
+Tap **Charts** in Free Run or Free Walk for two minutes of speed and incline.
+The graphs use the primary feed. Missing samples leave gaps. Set maximum bpm
+in **Profile** on the tablet or **Recording** on the companion for optional
+zones. Time in zones counts only observed intervals. Completed mile times
+use the workout clock and observed distance, even if you edit the final total.
+Review splits (first 32 miles) and zones at Finish and in workout history.
+Only the summary syncs. Readings while away or before a restart may be missing.
+
 ### Connect Spotify in the companion
 
 Open **Settings → Connected Accounts** in a trusted HTTPS browser. You can do
@@ -472,7 +505,7 @@ track and control playback on your active Spotify device.
 3. Start playback in Spotify on the desired device. Use **Refresh** to check
    what is playing. The controls act on whichever Spotify device is active.
 
-The browser remembers the public Client ID. Authorization uses PKCE and keeps
+The browser remembers the public Client ID. By default, authorization uses PKCE and keeps
 tokens in this tab’s session storage, outside profile sync and backups.
 Anyone using that tab can use the controls, even after switching profiles.
 Disconnect before sharing, and use [Spotify apps](https://www.spotify.com/account/apps/)
@@ -498,10 +531,26 @@ companion profiles, disconnect Spotify, close the tab or reach two hours.
 To keep sharing beyond two hours and through a reload, select **Keep sharing
 past two hours and resume on refresh** before sharing. This applies only to
 the chosen tablet and profile in this authorized tab. Closing the browser
-stops the relay. No Spotify credentials are saved on the server.
+stops this temporary relay. In this mode no Spotify credentials are saved on the server.
 The relay keeps display fields and short-lived music commands in memory only,
 expiring after 15 seconds without contact. Spotify tokens stay in the browser.
 The dashboard hides the card’s content during dashboard screen sharing.
+
+### Keep sharing with Chrome closed
+
+On the HTTPS companion, stop temporary sharing, then select **Connected
+Accounts → Share with Chrome closed → Remember on this tablet**. This moves
+the refresh grant from this tab to the companion for one paired tablet and
+profile. Anyone using that profile there can control the active Spotify
+device. Only the matching widget requests playback updates. Use **Remove
+sharing** in the same browser to delete the grant. If the browser cookie is
+lost, revoke access in Spotify and forget the tablet to clear the grant
+(re-pairing will be needed). Removing the profile also clears the grant.
+
+Compose keeps the encrypted grant and its key in separate named volumes,
+outside workout sync and daily backups. A host administrator with both
+volumes can decrypt the grant. Protect the host and both volumes. Without
+SPOTIFY_STORE and SPOTIFY_KEYS, only temporary sharing is available.
 
 ### Sign in from a phone or computer
 

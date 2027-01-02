@@ -1,3 +1,4 @@
+import { VIEWTUBE } from "./catalog";
 import { PLEZY } from "./sites";
 import peloton from "./brands/peloton.png";
 import firefox from "./brands/firefox.png";
@@ -15,7 +16,7 @@ const apps = new Map<string, Brand>([
   ["com.netflix.ninja", "netflix"], ["com.plexapp.android", "plex"], [PLEZY, "plex"],
   ["com.spotify.music", "spotify"], ["com.spotify.tv.android", "spotify"],
   ["com.audible.application", "audible"], ["com.google.android.youtube", "youtube"],
-  ["com.google.android.youtube.tv", "youtube"], ["site:spotify", "spotify"],
+  [VIEWTUBE, "youtube"], ["com.google.android.youtube.tv", "youtube"], ["site:spotify", "spotify"],
   ["site:audible", "audible"], ["site:plex", "plex"], ["site:youtube", "youtube"],
 ]);
 export const brandFor = (id: string) => apps.get(id);

@@ -43,6 +43,7 @@ export function open(file: string) {
   const changes = () => (db.query("SELECT total_changes() AS n").get() as { n: number }).n;
 
   return {
+    hasPerson: (id:string) => !!db.query("SELECT 1 FROM people WHERE id=?").get(id),
     rev: () => `${born}-${count}`,
     all: db.transaction((): Shared => ({
       people: (db.query("SELECT * FROM people ORDER BY rowid").all() as SyncPerson[]).map(dropNulls),

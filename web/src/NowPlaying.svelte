@@ -31,7 +31,7 @@
           revision = result.revision;
           track = song(result.song);
           busy = result.pending || (track !== null && Date.now() < waiting);
-          note = result.active ? "Waiting for Spotify playback" : "Share from Connected Accounts";
+          note = result.blocked ? "Check Spotify in Connected Accounts" : result.active ? "Waiting for Spotify playback" : "Share from Connected Accounts";
         }
       } catch {
         if (stopped || request !== seq) return;

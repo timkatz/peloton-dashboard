@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { fieldCode, sealField, validTarget, type Target } from "../../../shared/keyboard";
+  import { VIEWTUBE } from "../lib/catalog";
   import { PLEZY } from "../lib/sites";
   import type { Brand } from "../lib/brands";
 
@@ -79,7 +80,10 @@
   {#if brand === "spotify" && !scanned}
     <a href="#accounts">Connect Spotify for playback controls →</a>
   {/if}
-  {#if id === PLEZY}
+  {#if id === VIEWTUBE}
+    <strong>ViewTube is a third-party app</strong>
+    <p>You can watch signed out. For device sign-in, open You → Sign in. Review the Google account and permissions before approving. Only use the code shown by your own app.</p>
+  {:else if id === PLEZY}
     <strong>Sign in with Plex on your phone</strong>
     <p>On the Tread, open Plezy and tap <b>Show QR Code</b>. Scan it with your phone and approve on Plex’s website. Plezy will open your library.</p>
     <small>For browser sign-in, open All apps → Plex Web on the Tread. It uses a separate session.</small>

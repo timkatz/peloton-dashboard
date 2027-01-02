@@ -9,6 +9,7 @@ type Channel = {
 // Nothing enters the workout database, revision stream, backups or application logs.
 export class MusicRelay {
   private channels = new Map<string, Channel>();
+  has(id:string) { this.sweep(); return this.channels.has(id); }
   forget(id: string) { this.channels.delete(id); }
   sweep(now = Date.now()) {
     for (const [id, channel] of this.channels) {

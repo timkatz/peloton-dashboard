@@ -172,6 +172,10 @@ async function test() {
     await page.evaluate(() => { window.primary = { mph: 3.4, grade: 4.5, miles: .87 }; });
     await run.locator(".speed b").filter({hasText:"3.4"}).waitFor();
     assert.deepEqual((await values.allTextContents()).slice(1), ["0.87","3.4","4.5"]);
+    await run.getByText("Charts",{exact:true}).click();
+    await run.locator(".charts strong").filter({hasText:"3.4 mph"}).waitFor();
+    assert.equal(await run.locator(".charts svg path[stroke=currentColor][d^=M]").count(),2);
+    await run.getByText("Gauges",{exact:true}).click();
     const sources = run.getByRole("button", { name: /Data sources/ });
     assert.equal(await sources.getAttribute("aria-expanded"), "false");
     assert.equal(await run.locator(".reader").count(), 0);

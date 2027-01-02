@@ -6,6 +6,7 @@ import { join, resolve, sep } from "node:path";
 import { parse } from "../shared/sync";
 import { open } from "./db";
 import { KeyboardRelay } from "./keyboard";
+import { Remember } from "./remember";
 import { MusicRelay } from "./music";
 import { ViewRelay } from "./view";
 import { pelotonFeed } from "./peloton";
@@ -19,6 +20,16 @@ const db = open(join(DATA, "companion.db"));
 const views = new ViewRelay();
 const keyboard = new KeyboardRelay();
 const music = new MusicRelay();
+function openRemembered() {
+  if (!process.env.SPOTIFY_STORE || !process.env.SPOTIFY_KEYS) return;
+  try {
+    return new Remember(process.env.SPOTIFY_STORE, process.env.SPOTIFY_KEYS,
+    (id, person) => db.hasPerson(person) && db.tablets().some(t => t.id === id));
+  } catch {
+    console.warn("Remembered Spotify unavailable. Check the storage and key volumes.");
+  }
+}
+const remembered = openRemembered();
 setInterval(() => { music.sweep(); views.sweep(); keyboard.sweep(); }, 1000);
 
 // One copy a day. Put BACKUP_DIR on another disk, so losing one does not lose both.
@@ -56,10 +67,14 @@ async function body(req: Request): Promise<Record<string, unknown>> {
 
 async function page(req: Request): Promise<Response> {
   const { pathname } = new URL(req.url);
+  if (req.method === "POST" && pathname === "/api/music/remember") {
+    if (!remembered) return json({disabled:true});
+    return remembered.manage(req,await body(req), id => !music.has(id));
+  }
   if (req.method === "POST" && pathname === "/api/music") {
     const data = await body(req);
     const tablet = db.tablets().find(t => t.id === data.tablet);
-    const reply = tablet && music.browser(tablet.id, data);
+    const reply = tablet && !remembered?.owns(tablet.id) && music.browser(tablet.id, data);
     return reply ? json(reply) : json({}, 409);
   }
   if (req.method === "POST" && pathname.startsWith("/api/keyboard/")) {
@@ -85,6 +100,7 @@ async function page(req: Request): Promise<Response> {
   }
   if (req.method === "POST" && pathname === "/api/change") {
     db.add(parse(await body(req)));
+    remembered?.reconcile();
     return json({ ok: true });
   }
   if (req.method === "POST" && pathname === "/api/code") {
@@ -96,6 +112,7 @@ async function page(req: Request): Promise<Response> {
     const { id } = await body(req);
     db.forget(String(id));
     music.forget(String(id));
+    remembered?.reconcile();
     views.forget(String(id));
     keyboard.forget(String(id));
     return json({ ok: true });
@@ -134,7 +151,7 @@ async function tablet(req: Request): Promise<Response> {
     if (pathname === "/music") {
       const data = await body(req);
       if (db.tabletFor(hash(key))?.id !== from.id) return json({}, 401);
-      return json(music.tablet(from.id, data));
+      return json(remembered?.owns(from.id) ? remembered.tablet(from.id,data) : music.tablet(from.id, data));
     }
     if (pathname.startsWith("/keyboard/")) {
       return keyboard.tablet(pathname.slice("/keyboard/".length), from.id, await body(req),
@@ -148,6 +165,7 @@ async function tablet(req: Request): Promise<Response> {
     if (Date.now() - from.seen > 60_000 || pathname === "/sync") db.saw(from.id);
     if (pathname === "/rev") return json({ rev: db.rev() });
     db.add(parse(await body(req)));
+    remembered?.reconcile();
     return json({ ...db.all(), rev: db.rev() });
   }
   return json({ error: "not found" }, 404);

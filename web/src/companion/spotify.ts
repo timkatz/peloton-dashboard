@@ -111,3 +111,26 @@ export async function player(action: Action): Promise<Playback> {
   setTimeout(() => { if (cache && cache.until <= Date.now()) cache = undefined; }, 4000);
   return value;
 }
+
+// Only called by the explicit remember button. Access tokens never leave this
+// browser for the relay. The server renews access on demand.
+export async function rememberGrant(tablet:string,person:string) {
+  if (location.protocol !== "https:") throw Error();
+  if (refreshing) await refreshing;
+  const auth:Session = JSON.parse(sessionStorage.getItem(session) || "null");
+  if (!auth?.refresh) throw new SpotifyError("Connect Spotify again.");
+  const result = await manageSpotify("enable",{tablet,person,id:auth.id,refresh:auth.refresh});
+  if (result.tablet !== tablet || result.person !== person) throw Error();
+  disconnect();
+  return result;
+}
+
+export type Remembered = {available?:boolean; occupied?:boolean; tablet?:string; person?:string; note?:string; retry?:boolean};
+export async function manageSpotify(action:"status"|"enable"|"retry"|"remove", fields = {}):Promise<Remembered> {
+  const res = await fetch("/api/music/remember",{
+    method:"POST",cache:"no-store",redirect:"error",headers:{"content-type":"application/json"},
+    body:JSON.stringify({action,...fields}),signal:AbortSignal.timeout(10000)
+  });
+  if (!res.ok) throw Error();
+  return res.json();
+}

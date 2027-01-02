@@ -107,7 +107,9 @@ From reading Peloton's app code. Not yet proven with a live workout.
   Never infer it from a Client ID. Verify endpoints and schemas against the
   [Personal OpenAPI spec](https://developer.spotify.com/reference/web-api/open-api-schema-personal.yaml).
 - Keep PKCE, exact HTTPS or explicit loopback redirects with a port, minimal
-  scopes and tab-local authorization. Never put client secrets or tokens in
+  scopes and tab-local authorization by default. Only explicit opt-in for
+  one paired tablet/profile may move an encrypted refresh grant to the
+  companion outside sync and backups. Never put client secrets or tokens in
   settings, exports, logs, tests with real accounts, or the repository.
 - Explain Personal allowlists and Premium requirements. Honor Retry-After,
   never auto-retry QUOTA_EXCEEDED, and never replay playback commands.

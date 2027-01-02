@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RunSummary from "../RunSummary.svelte";
   import { music, resumeMusic, stopMusic } from "./music.svelte";
   import Calendar from "./Calendar.svelte";
   import Count from "../lib/Count.svelte";
@@ -156,6 +157,7 @@
             <div class="nums"><b>{w.minutes} min</b><span>{[w.miles && `${distance(w.miles)} mi`, w.bpm && `${w.bpm} BPM`].filter(Boolean).join(" · ")}</span></div>
             <button aria-label="{asked === workoutKey(w) ? 'Confirm delete' : 'Delete'} {nameOf(w)}" onblur={() => asked = ""} class:sure={asked === workoutKey(w)} onclick={() => { if (asked === workoutKey(w)) void change({ removed: [workoutKey(w)] }); else asked = workoutKey(w); }}>{#if asked === workoutKey(w)}Sure?{:else}<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>{/if}</button>
           </div>
+          <RunSummary more={w.more} />
         {:else}<p class="note">No workouts here yet.</p>{/each}
         {#if entries.length > count}<button class="more" onclick={() => (count += 50)}>Show more</button>{/if}
         </div>

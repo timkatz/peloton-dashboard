@@ -1,4 +1,6 @@
 <script lang="ts">
+  import RunCharts from "./RunCharts.svelte";
+  let charts = $state(false);
   import { prefs, look, reviewSession, session, ui, useManualTimer } from "./lib/store.svelte";
   import { sharing } from "./lib/view.svelte";
   import { isTablet, isTread, justRunStatus, justRunValues, justRunWaiting, native, type Heart, type Readings, type PluginReadings } from "./lib/native";
@@ -153,6 +155,7 @@
     {/if}
     <button onclick={close}>Stride</button></header>
   <div class="body">
+    {#if charts}<RunCharts />{:else}
     <div class="stats scene-glass">
       <div class="heart"><span>Heart rate</span><b>{pulse.state === "live" && pulse.bpm ? pulse.bpm : "—"}</b> bpm</div>
       <div class="orb glass-edge distance"><b>{tread.miles && tread.miles < .01 ? "<0.01" : tread.miles?.toFixed(2) ?? "—"}</b><span>Observed miles</span></div>
@@ -171,6 +174,7 @@
       <div class="pace"><span>Current pace</span>{pace ? pace+" / mi" : "—"}</div>
       <div class="last"><span>Last lap</span>{previous ? duration(previous - (session.laps.at(-2) ?? 0)) : "—"}</div>
     </div>
+    {/if}
   </div>
   {#if session.handsFree}
     <p>{!session.on ? "Timer paused" : tread.confirmedRest ? "Hands-free · Saves after two minutes without progress" :
@@ -280,6 +284,7 @@
     Timer controls only. Stride cannot verify belt motion or key status.
   </p>
   <footer>
+    <button aria-pressed={charts} onclick={() => charts = !charts}>{charts ? "Gauges" : "Charts"}</button>
     <button onclick={pause}>{session.on ? "Pause" : "Resume"} timer</button>
     <button disabled={!session.on || seconds <= previous} onclick={lap}>Mark lap</button>
     <button class="finish" onclick={reviewSession}>Finish</button>

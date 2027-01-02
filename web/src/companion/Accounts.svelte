@@ -5,8 +5,34 @@
   import { onMount } from "svelte";
   import { artwork } from "../lib/brands";
   import { SpotifyError } from "./spotifyLimits";
-  import { canConnect, authorize, configured, connected, disconnect, finishLogin, player, redirect, type Action } from "./spotify";
+  import { manageSpotify, rememberGrant, type Remembered, canConnect, authorize, configured, connected, disconnect, finishLogin, player, redirect, type Action } from "./spotify";
   let { tablets, person }: {tablets: All["tablets"]; person?: All["people"][number]} = $props();
+  let saved = $state<Remembered>({});
+  let saving = $state(false), saveError = $state("");
+  function addWidget() {
+    if (!prefs.widgets.includes("spotify")) {
+      prefs.widgets.splice(prefs.widgets[0] === "start" ? 1 : 0, 0, "spotify");
+      save();
+    }
+  }
+  async function manage(action:"status"|"remove"|"retry"|"enable") {
+    if (location.protocol !== "https:" || saving) return;
+    saving = true;
+    saveError = "";
+    try {
+      if (action === "enable") {
+        if (!tablet || !person || music.tablet) return;
+        const owner = person.id;
+        saved = await rememberGrant(tablet.id,owner);
+        linked = false;
+        link = undefined;
+        note = "";
+        if (person?.id === owner) addWidget();
+      } else saved = await manageSpotify(action);
+    } catch {
+      saveError = "Couldn’t check or change sharing. Allow cookies, stop any temporary share and refresh to check status.";
+    } finally { saving = false; }
+  }
   let automatic = $state(false);
   let target = $state("");
   let tablet = $derived(tablets.find(t => t.id === target) ?? tablets[0]);
@@ -43,21 +69,35 @@
     finally { linked = connected(); busy = false; }
   }
   $effect(() => { if (music.status && !connected()) linked = false; });
-  onMount(() => { void run(); });
+  onMount(() => { void run(); void manage("status"); });
 </script>
 
 <div class="section accounts">
   <div class="item"><span class="app"><img src={artwork.spotify} alt="" />Spotify</span>
-    <span class={["value", {good: linked}]}>{linked ? "Connected" : "Not connected"}</span>
+    <span class={["value", {good: linked}]}>{saved.tablet ? "Remembered" : linked ? "Connected" : "Not connected"}</span>
   </div>
   <div class="body">
+    {#if saveError}<p role="alert">{saveError}</p>{/if}
+    {#if saved.tablet}
+      <strong>Sharing with {tablets.find(t => t.id === saved.tablet)?.name ?? "paired tablet"}</strong>
+      <p>{saved.person === person?.id ? "Enabled for " + person?.name : "Enabled for another profile"}. Works with Chrome closed. Anyone using that profile on this tablet can control playback. Removing sharing deletes the saved authorization.</p>
+      {#if saved.note}<p role="status">{saved.note}</p>{/if}
+      <div class="controls">
+        <button disabled={saving} onclick={() => manage(saved.retry ? "retry" : "status")}>{saved.retry ? "Retry" : "Check status"}</button>
+        <button disabled={saving} onclick={() => manage("remove")}>Remove sharing</button>
+      </div>
+    {:else if saved.occupied}
+      <p>Another browser manages remembered sharing. Use that browser to remove it.</p>
+    {/if}
     {#if linked}
       <strong>Active Spotify device</strong>
       <div class="controls">
         {#each controls as action}
-          <button disabled={busy} onclick={() => run(action)}>{action}</button>
+          <button disabled={busy || saving} onclick={() => run(action)}>{action}</button>
         {/each}
       </div>
+    {:else if saved.tablet}
+      <small>Use the Now Playing widget on the Tread to control Spotify.</small>
     {:else if !canConnect}
       <p>Use the companion’s HTTPS address. For local testing, use 127.0.0.1 with a port instead of localhost.</p>
     {:else}
@@ -82,10 +122,12 @@
     </span>
     {#if linked}
       <div class="controls">
-        <button disabled={busy} onclick={() => run("currently-playing")}>Refresh</button>
-        <button disabled={busy} onclick={() => { stopMusic(); disconnect(); link = undefined; linked = false; note = "Disconnected from this tab."; }}>Disconnect</button>
+        <button disabled={busy || saving} onclick={() => run("currently-playing")}>Refresh</button>
+        <button disabled={busy || saving} onclick={() => { stopMusic(); disconnect(); link = undefined; linked = false; note = "Disconnected from this tab."; }}>Disconnect</button>
       </div>
-      {#if person && tablet}
+      {#if saved.tablet === tablet?.id && saved.tablet}
+        <p>Remove remembered sharing before using this tablet with another account.</p>
+      {:else if person && tablet}
         <div class="share">
           <strong>Now Playing for {person.name}</strong>
           {#if music.tablet}
@@ -99,13 +141,17 @@
             {/if}
             <p>Share titles, artwork and playback controls with {tablet.name} for {automatic ? "as long as this tab stays open" : "up to two hours"}. Keep this tab open. Music stays on the active Spotify device.</p>
             <label><input type="checkbox" bind:checked={automatic} /> Keep sharing past two hours and resume on refresh</label>
-            <button class="connect" disabled={busy} onclick={() => {
-              if (!prefs.widgets.includes("spotify")) {
-                prefs.widgets.splice(prefs.widgets[0] === "start" ? 1 : 0, 0, "spotify");
-                save();
-              }
+            <button class="connect" disabled={busy || saving} onclick={() => {
+              addWidget();
               shareMusic(tablet!.id, person!.id, automatic);
             }}>{prefs.widgets.includes("spotify") ? "Share with tablet" : "Add widget and share"}</button>
+            {#if saved.available}
+              <details>
+                <summary>Share with Chrome closed</summary>
+                <p>Move Spotify authorization from this tab to encrypted storage on the companion for {person.name} on {tablet.name}. Anyone using this tablet profile can control playback. Use this browser to remove access. Audio stays on your Spotify device.</p>
+                <button disabled={saving || busy} onclick={() => manage("enable")}>Remember on this tablet</button>
+              </details>
+            {/if}
           {/if}
           <small role="status">{music.status}</small>
         </div>
@@ -115,7 +161,7 @@
     {/if}
   </div>
 </div>
-<p>Anyone using this tab can control playback across Stride profiles. Disconnect before sharing. To revoke Spotify access completely, visit <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Spotify apps ↗</a>.</p>
+<p>{#if linked}Anyone using this tab can control playback across Stride profiles. Disconnect before sharing. {/if}To revoke Spotify access completely, visit <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Spotify apps ↗</a>.</p>
 <div class="section"><div class="item"><span class="app"><img src={artwork.netflix} alt="" />Netflix</span><span class="value">Tablet sign-in</span></div></div>
 <p>Sign in directly in the Netflix Android mobile app. Use the code Netflix sends by email or text, or enter your password.</p>
 <div class="section">

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { sample as sampleRun } from "./lib/run";
+  import { trend } from "./lib/store.svelte";
   import NowPlaying from "./NowPlaying.svelte";
   import Weather from "./Weather.svelte";
   import { fromAction } from "svelte/attachments";
@@ -136,6 +138,7 @@
   let touched = Date.now();
   window.addEventListener("pointerdown", () => (touched = Date.now()), true);
   window.dashAway = (away) => {
+    if (away) trend.interrupted = true;
     ui.away = away;
     touched = Date.now();
     if (!away) { refreshWorkout(); apps = installed(); sound = audio(); }
@@ -145,6 +148,9 @@
     refreshWorkout();
     if (ui.away) return;
     pulse = heart();
+    if (session.on && !ui.finish && !document.hidden) {
+      sampleRun(trend, elapsed(new Date()), tread, pulse.state === "live" ? pulse.bpm : undefined);
+    }
     sound = audio();
     if (!session.active && prefs.idleSeconds && !ui.standby && !ui.finish && Date.now() - touched > prefs.idleSeconds * 1000) {
       ui.settings = null;

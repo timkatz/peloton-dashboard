@@ -4,6 +4,7 @@
   import { flip } from "svelte/animate";
   import { prefersReducedMotion } from "svelte/motion";
   import Dropdown from "./lib/Dropdown.svelte";
+  import Catalog from "./Catalog.svelte";
   import SignIn from "./companion/SignIn.svelte";
   import { brandFor } from "./lib/brands";
   import AppIcon from "./lib/AppIcon.svelte";
@@ -54,6 +55,7 @@
     note = "";
     try { found = await findPlaces(town); if (!found.length) note = "No town by that name."; } catch { note = "Could not reach the weather service."; }
   }
+  let browse = $state(false);
   let signing = $state("");
   $effect(() => { if (page !== "dock") signing = ""; });
   // Offer only one Plex pin, while keeping any previously pinned package removable.
@@ -110,6 +112,10 @@
       </div>
     {/if}
   {:else if page === "dock"}
+    <button class="catalog-toggle" aria-expanded={browse} onclick={() => browse = !browse}>
+      <Icon name="grid" size="1.3rem" /> App catalog <span>{browse ? "Hide" : "Browse"}</span>
+    </button>
+    {#if browse}<Catalog {apps} {remote} close={() => ui.settings = null} />{/if}
     {#snippet dockRow(id: string, name: string, included: boolean)}
       {const brand = $derived(brandFor(id))}
       {const destination = $derived(plexTarget(id, apps))}
@@ -181,6 +187,8 @@
 {/if}
 
 <style>
+  .catalog-toggle {display:flex;align-items:center;gap:.65rem;padding:1rem;background:linear-gradient(115deg,#256254,#183654);border-radius:1rem;font-weight:600}
+  .catalog-toggle span {margin-left:auto;color:#b5ffe6;font-size:.9rem}
   .item.dockrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
   .appname { overflow-wrap: anywhere; }
   .appname small { display: block; margin-top: .08rem; font-weight: 400; font-size: .78rem; color: var(--label-2); }

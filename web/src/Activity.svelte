@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RunSummary from "./RunSummary.svelte";
   import Icon from "./lib/Icon.svelte";
   import Count from "./lib/Count.svelte";
   // Everything recorded so far: how the week is going, the trend, and each workout.
@@ -48,6 +49,7 @@
               <span>{w.minutes} min</span><span>{w.miles ? `${w.miles.toFixed(1)} mi` : "–"}</span><span>{w.bpm ? `${w.bpm} BPM` : "–"}</span>
               <button class:sure={asked === w.at} onclick={() => { if (asked === w.at) removeWorkout(w.at); else asked = w.at; }}>{asked === w.at ? "Tap to delete" : "Delete"}</button>
             </div>
+            <RunSummary more={w.more} />
           {/each}
         </div>
       </div>

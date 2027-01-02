@@ -1,4 +1,7 @@
 <script lang="ts">
+  import RunSummary from "./RunSummary.svelte";
+  import { trend } from "./lib/store.svelte";
+  import { summary } from "./lib/run";
   // After a workout: check the numbers, then keep it or throw it away.
   import { duration } from "./lib/activity";
   import Icon from "./lib/Icon.svelte";
@@ -38,6 +41,7 @@
     <div><span class="label">{more ? "Miles observed · verify" : "Miles, from Peloton's bar (optional)"}</span><b>{miles.toFixed(more ? 2 : 1)}</b>
       <div class="keys"><button onclick={() => far(-1)}>−1</button><button aria-label="Less" onclick={() => far(-0.1)}><Icon name="minus" size="1.3rem" /></button><button aria-label="More" onclick={() => far(0.1)}><Icon name="plus" size="1.3rem" /></button><button onclick={() => far(1)}>+1</button></div></div>
   </div>
+  <RunSummary more={summary(trend)} />
   {#if more}<p>Observed peaks · {more.peak_mph.toFixed(1)} mph · {more.peak_grade.toFixed(1)}% incline{stats.partial ? " · Incomplete feed" : ""}</p>{/if}
   {#if lapStats}<p>Marked laps · {laps.map(duration).join(" · ")}</p>{/if}
   {#if bpm}<p>Average heart rate {bpm}, highest {peak}</p>{/if}

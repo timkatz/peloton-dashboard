@@ -32,7 +32,7 @@ export const initial = {
   groups: {} as Partial<Record<Mode, number>>,
   /** Minutes a week. */
   goal: 150,
-  handsFree: false,
+  handsFree: false, maxBpm: 0,
   streak: "days" as "days" | "weeks",
   idleSeconds: 300,
   face: "landscape",
@@ -100,8 +100,11 @@ function keepSession(restored = false) {
   localStorage.setItem("session", JSON.stringify(session));
 }
 export const elapsed = (now: Date) => Math.max(0, Math.floor((session.saved + (session.on && !session.auto ? now.getTime() - session.since : 0)) / 1000));
+import { newRun, summary } from "./run";
+export const trend = $state(newRun(prefs.maxBpm));
 export function startSession(auto = false) {
   native.heartReset();
+  Object.assign(trend, newRun(prefs.maxBpm));
   Object.assign(session, { laps: [], active: true, on: true, auto, mode: prefs.mode, started: Date.now(), saved: 0, since: Date.now() });
   keepSession();
 }
@@ -117,6 +120,7 @@ export function claimWorkout(stats: Readings) {
       age < 0 || autoMs == null || !Number.isSafeInteger(autoMs) || autoMs < 1000) return false;
   const started = Date.now() - age;
   if (!native.claimMovement?.(started)) return false;
+  Object.assign(trend, newRun(prefs.maxBpm));
   Object.assign(session, { laps: [], active: true, on: true, auto: true, handsFree: true,
     mode: prefs.mode, started, measured: measured(stats), saved: autoMs, since: started });
   keepSession();
@@ -165,6 +169,7 @@ export function markLap() {
   keepSession();
 }
 export function pauseSession() {
+  trend.interrupted = true;
   if (session.auto) {
     session.on = !session.on;
     keepSession();
@@ -190,6 +195,9 @@ export function useManualTimer() {
   startSession();
 }
 export function endSession(done?: Omit<Workout, "at" | "mode">) {
+  const extra = summary(trend);
+  if (done && Object.keys(extra).length) done.more = { ...done.more, ...extra };
+  Object.assign(trend, newRun(0));
   if (done) { history.list.push({ at: session.started || Date.now(), mode: session.mode, ...done }); keepHistory(); }
   Object.assign(session, idle);
   keepSession();

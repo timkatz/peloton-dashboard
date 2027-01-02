@@ -3,7 +3,7 @@ export interface SyncPerson { id: string; name: string; avatar?: string; /** A c
 export interface SyncWorkout { person: string; at: number; mode: "walk" | "run" | "workout"; minutes: number; miles?: number; bpm?: number; peak?: number; /** Anything else known about it, such as a class title. */ more?: Record<string, string | number> }
 /** One thing a person chose. Each is kept apart, so two devices changing different things never clash. */
 export interface SyncSetting { person: string; key: SettingKey; value: unknown; at: number }
-export const SETTINGS = ["tint", "pattern", "glass", "clock24", "handsFree", "widgets", "dock", "idleSeconds", "face", "faces", "place"] as const;
+export const SETTINGS = ["tint", "pattern", "glass", "clock24", "handsFree", "maxBpm", "widgets", "dock", "idleSeconds", "face", "faces", "place"] as const;
 /** "apps" belongs to nobody (person "*"): what is installed on the tablet, so the dock can be arranged from elsewhere. */
 export type SettingKey = (typeof SETTINGS)[number] | "apps";
 export interface Shared {
@@ -56,7 +56,7 @@ const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 /** Whether a value has the shape its setting needs. A wrong one could keep a tablet from starting. */
 const FITS: Record<SettingKey, (v: unknown) => boolean> = {
   tint: (v) => text(v, 30), pattern: (v) => text(v, 30), glass: (v) => ["clear", "standard", "frosted", "dark"].includes(v as string), face: (v) => text(v, 30),
-  clock24: flag, handsFree: flag, widgets: words, dock: words, idleSeconds: (v) => within(v, 0, 86_400),
+  clock24: flag, handsFree: flag, maxBpm: v => Number.isInteger(v) && within(v, 0, 300), widgets: words, dock: words, idleSeconds: (v) => within(v, 0, 86_400),
   place: (v) => v === null || (plain(v) && text(v.name, 120) && within(v.latitude, -90, 90) && within(v.longitude, -180, 180)),
   faces: (v) => plain(v) && Object.keys(v).length <= 60 && Object.values(v).every((f) => plain(f) && (f.tint === undefined || text(f.tint, 30)) && (f.font === undefined || text(f.font, 30)) && plain(f.options) && Object.values(f.options).every((o) => text(o, 60))),
   apps: (v) => Array.isArray(v) && v.length <= 300 && v.every((a) => plain(a) && text(a.id, 120) && text(a.name, 120)),
