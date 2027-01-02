@@ -84,7 +84,12 @@ From reading Peloton's app code. Not yet proven with a live workout.
 
 - Track every user request, bug and feature idea in a GitHub issue. Search
   existing issues first, then update or create one per distinct outcome.
-  Link code and validation to the issue. Leave unverified hardware work open.
+  Update the issue as work progresses, linking commits, test results and
+  deployment status. Leave unverified hardware work open.
+- Before wrapping up a shipped change, compare the latest GitHub release
+  with main and publish a tested CalVer release for any unreleased changes.
+  Link the release back to its issues. Keep releases source-only unless
+  explicitly asked to include a release-signed build.
 - Never put private workout data, photos, addresses, serial numbers or exports
   in public issues, tests, commits or release notes.
 - Use CalVer for GitHub releases. Set Android versionName to the Pacific date
