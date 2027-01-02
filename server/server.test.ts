@@ -165,7 +165,7 @@ test("a session needs a paired sender, explicit code and private viewer token", 
 });
 
 test("hands-free recording accepts booleans and merges per profile", () => {
-  const setting = (person: string, value: unknown, at: number) => ({ person, key: "handsFree", value, at });
+  const setting = (person: string, value: unknown, at: number) => ({ person, key: "handsFree" as const, value, at });
   const before = parse({ ...empty(), settings: [setting("me", true, 1), setting("other", true, 2)] });
   const after = parse({ ...empty(), settings: [setting("me", false, 3), setting("other", "false", 4)] });
   expect(merge(before, after).settings).toEqual([setting("me", false, 3), setting("other", true, 2)]);
