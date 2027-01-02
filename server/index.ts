@@ -6,6 +6,7 @@ import { join, resolve, sep } from "node:path";
 import { parse } from "../shared/sync";
 import { open } from "./db";
 import { KeyboardRelay } from "./keyboard";
+import { MusicRelay } from "./music";
 import { ViewRelay } from "./view";
 import { pelotonFeed } from "./peloton";
 
@@ -17,7 +18,8 @@ mkdirSync(DATA, { recursive: true });
 const db = open(join(DATA, "companion.db"));
 const views = new ViewRelay();
 const keyboard = new KeyboardRelay();
-setInterval(() => { views.sweep(); keyboard.sweep(); }, 1000);
+const music = new MusicRelay();
+setInterval(() => { music.sweep(); views.sweep(); keyboard.sweep(); }, 1000);
 
 // One copy a day. Put BACKUP_DIR on another disk, so losing one does not lose both.
 const BACKUPS = process.env.BACKUP_DIR ?? join(DATA, "backups");
@@ -54,6 +56,12 @@ async function body(req: Request): Promise<Record<string, unknown>> {
 
 async function page(req: Request): Promise<Response> {
   const { pathname } = new URL(req.url);
+  if (req.method === "POST" && pathname === "/api/music") {
+    const data = await body(req);
+    const tablet = db.tablets().find(t => t.id === data.tablet);
+    const reply = tablet && music.browser(tablet.id, data);
+    return reply ? json(reply) : json({}, 409);
+  }
   if (req.method === "POST" && pathname.startsWith("/api/keyboard/")) {
     return keyboard.browser(pathname.slice("/api/keyboard/".length), await body(req));
   }
@@ -87,6 +95,7 @@ async function page(req: Request): Promise<Response> {
   if (req.method === "POST" && pathname === "/api/forget") {
     const { id } = await body(req);
     db.forget(String(id));
+    music.forget(String(id));
     views.forget(String(id));
     keyboard.forget(String(id));
     return json({ ok: true });
@@ -118,10 +127,15 @@ async function tablet(req: Request): Promise<Response> {
     db.addTablet(typeof name === "string" ? name.slice(0, 40) : "Tablet", hash(key));
     return json({ key });
   }
-  if (pathname === "/sync" || pathname === "/rev" || pathname.startsWith("/view/") || pathname.startsWith("/keyboard/")) {
+  if (pathname === "/music" || pathname === "/sync" || pathname === "/rev" || pathname.startsWith("/view/") || pathname.startsWith("/keyboard/")) {
     const key = req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
     const from = key && db.tabletFor(hash(key));
     if (!from) return json({ error: "not paired" }, 401);
+    if (pathname === "/music") {
+      const data = await body(req);
+      if (db.tabletFor(hash(key))?.id !== from.id) return json({}, 401);
+      return json(music.tablet(from.id, data));
+    }
     if (pathname.startsWith("/keyboard/")) {
       return keyboard.tablet(pathname.slice("/keyboard/".length), from.id, await body(req),
         () => db.tabletFor(hash(key))?.id === from.id);
@@ -143,7 +157,7 @@ const guard = (handle: (req: Request) => Promise<Response>) => (req: Request) =>
   handle(req).catch((e) => {
     // Malformed JSON errors may quote parts of the request. Keep viewing data out of logs.
     const path = new URL(req.url).pathname;
-    if (!/^\/(api\/)?(view|keyboard)\//.test(path)) console.error(path, e instanceof Error ? e.message : e);
+    if (!/^\/(api\/)?(view|keyboard|music)(\/|$)/.test(path)) console.error(path, e instanceof Error ? e.message : e);
     return json({ error: "bad request" }, 400);
   });
 const common = { hostname: process.env.STRIDE_LOOPBACK_ONLY === "1" ? "127.0.0.1" : "0.0.0.0", maxRequestBodySize: 16 * 1024 * 1024 };

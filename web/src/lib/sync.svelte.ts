@@ -174,3 +174,10 @@ setInterval(async () => {
   if (status === 200 && JSON.parse(text).rev !== rev) void sync();
 }, 10_000);
 void sync();
+
+export async function musicPost(message: object) {
+  if (!companion.key || !companion.url || demo) throw Error();
+  const { status, text } = await post(companion.url + "/music", companion.key, message);
+  if (status !== 200) throw Error();
+  return JSON.parse(text);
+}

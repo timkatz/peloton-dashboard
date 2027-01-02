@@ -128,7 +128,7 @@
             <button class="item blue" onclick={() => open(null)}>Add a person</button></div>
         {/if}
       {:else if section === "accounts"}
-        <Accounts />
+        <Accounts tablets={all.tablets} person={using} />
       {:else if section === "tablets"}
         {#if code}
           <div class="code">{code.slice(0, 3)} {code.slice(3)}</div>

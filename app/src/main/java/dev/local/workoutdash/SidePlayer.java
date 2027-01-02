@@ -79,11 +79,17 @@ final class SidePlayer {
     // ---- The panel ----
 
     void show(String which) {
+        boolean itemLink = which != null && (which.startsWith(SPOTIFY + "track/") || which.startsWith(SPOTIFY + "episode/"));
         if (which == null) which = url;
         if (which == null || open) return;
         // One at a time, and the app's own name is enough to tell them apart.
         if (url != null && which.startsWith(SPOTIFY) != spotify()) close();
         if (web == null) { url = which; build(); }
+        else if (itemLink && !which.equals(web.getUrl())) {
+            host.leaving(web);
+            url = which;
+            web.loadUrl(which);
+        }
         open = true;
         scrim.setVisibility(View.VISIBLE);
         scrim.animate().alpha(1f).setDuration(250);

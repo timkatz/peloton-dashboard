@@ -1,3 +1,4 @@
+import { song, type Song } from "../../../shared/music";
 import { allowedRedirect, limited, SpotifyError } from "./spotifyLimits";
 // Browser-only Spotify authorization. Never add tokens to shared preferences.
 const pending = "stride.spotify.pending";
@@ -72,10 +73,11 @@ export async function finishLogin() {
 }
 
 export type Action = "currently-playing" | "play" | "pause" | "next" | "previous";
-type Playback = { text: string; url?: string };
+type Playback = { song?: Song | null; text: string; url?: string };
 let cache: { until: number; value: Playback } | undefined;
 const forbidden = "Check that the app owner has Premium, you’re on the app’s user list and playback permissions were granted. Controls also require your own Premium account.";
 
+let refreshing: Promise<Session> | undefined;
 export async function player(action: Action): Promise<Playback> {
   let auth: Session = JSON.parse(sessionStorage.getItem(session) || "null");
   if (!auth) throw new SpotifyError("Connect Spotify again.");
@@ -83,7 +85,9 @@ export async function player(action: Action): Promise<Playback> {
   if (read && cache && cache.until > Date.now()) return cache.value;
   cache = undefined;
   if (auth.expires < Date.now() + 30000) {
-    auth = await exchange(auth.id, {grant_type:"refresh_token", refresh_token:auth.refresh});
+    refreshing ??= exchange(auth.id, {grant_type:"refresh_token", refresh_token:auth.refresh})
+      .finally(() => { refreshing = undefined; });
+    auth = await refreshing;
   }
   const current = generation;
   const res = await limited(action, () => {
@@ -105,7 +109,12 @@ export async function player(action: Action): Promise<Playback> {
   const link = item?.external_urls?.spotify;
   const url = typeof link === "string" && /^https:\/\/open\.spotify\.com\/(track|episode)\/[a-zA-Z0-9]+$/.test(link)
     && (item.type === "track" || item.type === "episode") ? link : undefined;
-  const value = { text: (is_playing ? "Playing" : "Paused") + " · " + (url && item.name || "Spotify"), url };
+  const episode = item?.type === "episode";
+  const images = episode ? item.images : item?.album?.images;
+  const artist = episode ? item.show?.name : item?.artists?.map((a: {name:string}) => a.name).join(", ");
+  const currentSong = song({ title:item?.name, artist:artist ?? "", url, playing:is_playing,
+    image:images?.find((i:{width:number}) => i.width >= 200 && i.width <= 400)?.url ?? images?.[0]?.url });
+  const value = { song:currentSong, text: (is_playing ? "Playing" : "Paused") + " · " + (url && item.name || "Spotify"), url };
   cache = { value, until: Date.now() + 4000 };
   setTimeout(() => { if (cache && cache.until <= Date.now()) cache = undefined; }, 4000);
   return value;

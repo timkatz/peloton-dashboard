@@ -10,6 +10,7 @@ export const WIDGETS = [
   { id: "heart", name: "Heart rate" },
   { id: "goal", name: "Weekly goal" },
   { id: "streak", name: "Streak" },
+  { id: "spotify", name: "Spotify Now Playing" },
   { id: "trend", name: "This week" },
   { id: "cheer", name: "Motivation" },
   { id: "weather", name: "Weather" },

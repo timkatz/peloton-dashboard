@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NowPlaying from "./NowPlaying.svelte";
   import Weather from "./Weather.svelte";
   import { fromAction } from "svelte/attachments";
   import { arrange } from "./lib/arrange";
@@ -264,6 +265,10 @@
             </div>
           </div>
         {/if}
+      {:else if id === "spotify"}
+        <div class="tile spotify">
+          <NowPlaying person={people.current} enabled={!editing && !ui.away && !ui.standby && !ui.settings && !ui.apps && !ui.activity && !ui.finish && !people.choosing && !details && !explore && !forecastOpen && !sharing.active && !sharing.joining} />
+        </div>
       {:else if id === "goal"}
         <button class="tile progress-card" onclick={() => ui.activity = true}>
           <span class="heading">Weekly goal <span>↗</span></span>
@@ -472,6 +477,7 @@
   .widgets .tile { flex:1 0 14rem; width:auto; padding:1.4rem; scroll-snap-align:start; }
   .widgets .feature, .widgets .timer { flex:1.45 0 20rem; }
   .widgets .progress-card, .widgets .trails { flex:1.15 0 16.5rem; }
+  .widgets .spotify { flex:1.3 0 18rem; min-width:0; padding:1.1rem 1.3rem; gap:.6rem; background-image:linear-gradient(135deg,#21ba7333,transparent 74%); }
   .widgets .streak { flex:1 0 12.8rem; }
   .feature, .progress-card, .streak, .trails { align-items:stretch; justify-content:flex-start; gap:.48rem; text-align:left; }
   h2 { font-size:2.25rem; font-weight:500; margin:0; letter-spacing:-.045em; line-height:1.16; }

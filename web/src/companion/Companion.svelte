@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { music, stopMusic } from "./music.svelte";
   import Calendar from "./Calendar.svelte";
   import Count from "../lib/Count.svelte";
   // Everyone's workouts, on a phone or a computer.
@@ -58,6 +59,9 @@
   let today = $derived(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12));
   let person = $derived(all?.people.find((p) => p.id === who) ?? all?.people[0]);
   $effect(() => { if (all && person) { const a = $state.snapshot(all) as All, p = $state.snapshot(person); untrack(() => showPerson(a, p)); } });
+  $effect(() => {
+    if (music.tablet && (person?.id !== music.person || !all?.tablets.some(t => t.id === music.tablet) || !prefs.widgets.includes("spotify"))) stopMusic();
+  });
   let everything = $derived((all?.workouts ?? []).filter((w) => w.person === person?.id));
   let list = $derived(show === "all" ? everything : everything.filter((w) => kindOf(w) === show));
   let calendar = $state(false);
@@ -105,7 +109,7 @@
       <button class="who" onclick={() => settings("people", "")}><span class="plus"><Icon name="plus" size="1.4rem" /></span>Add</button>
       <div class="tools">
       {#if person}
-        <button class="manage-apps" onclick={() => settings("dock")}><Icon name="grid" size="1.2rem" />Apps &amp; sign-in</button>
+        <button class="manage-apps" onclick={() => settings("dock")}><Icon name="grid" size="1.2rem" />{music.tablet ? "Spotify sharing · Apps" : "Apps & sign-in"}</button>
       {/if}
       <button class="round gear" aria-label="Settings" onclick={() => settings("people")}><Icon name="sliders" size="1.5rem" /></button>
       </div>

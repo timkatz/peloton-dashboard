@@ -168,7 +168,7 @@ async function test() {
         limitedAt = Date.now();
         return route.fulfill({status:429,headers:{"Access-Control-Expose-Headers":"Retry-After","Retry-After":"1"}, json:{error:{status:429}}});
       }
-      if (action === "currently-playing") return route.fulfill({json:{item:{name:"Demo track",type:"track",external_urls:{spotify:"https://open.spotify.com/track/fixture"}},is_playing:true}});
+      if (action === "currently-playing") return route.fulfill({json:{item:{name:"Demo track",artists:[{name:"Example artist"}],album:{images:[{url:"https://i.scdn.co/image/fixture",width:300}]},type:"track",external_urls:{spotify:"https://open.spotify.com/track/fixture"}},is_playing:true}});
       commands.push([action,r.method()]);
       return route.fulfill({status:204});
     });
@@ -193,6 +193,22 @@ async function test() {
       await page.getByText("Playing · Demo track").waitFor();
     }
     assert.deepEqual(commands,[["next","POST"],["pause","PUT"],["play","PUT"],["previous","POST"]]);
+    await tablet.route("https://i.scdn.co/image/fixture", route => route.fulfill({
+      contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#154066"/><circle cx="150" cy="120" r="72" fill="#ffbf65"/><path d="M0 240L110 160L180 210L300 140V300H0Z" fill="#36ba88"/></svg>'
+    }));
+    await click("Add widget and share");
+    await tablet.reload();
+    const card = tablet.locator(".tile.spotify");
+    await card.getByText("Example artist").waitFor({timeout:22000});
+    await tablet.waitForFunction(() => document.querySelector(".spotify .cover")?.naturalWidth > 0);
+    if (process.env.STRIDE_DEMO_DIR) await tablet.screenshot({path:path.join(process.env.STRIDE_DEMO_DIR,"music-widget.png")});
+    await card.getByRole("button",{name:"Spotify pause"}).click();
+    assert.ok(await card.getByRole("button",{name:"Spotify pause"}).isDisabled());
+    await page.waitForTimeout(3000);
+    assert.deepEqual(commands.slice(4), [["pause","PUT"]]);
+    await click("Stop sharing");
+    await card.getByText("Share from Connected Accounts").waitFor({timeout:8500});
+    assert.ok(!(await (await fetch(companion+"/api/all")).text()).includes("Example artist"));
     let quotaCalls = 0;
     await page.route("https://api.spotify.com/v1/me/player/next", route => {
       quotaCalls++;

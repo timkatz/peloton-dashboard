@@ -1,8 +1,14 @@
 <script lang="ts">
+  import { music, shareMusic, stopMusic } from "./music.svelte";
+  import { prefs, save } from "../lib/store.svelte";
+  import type { All } from "./types";
   import { onMount } from "svelte";
   import { artwork } from "../lib/brands";
   import { SpotifyError } from "./spotifyLimits";
   import { canConnect, authorize, configured, connected, disconnect, finishLogin, player, redirect, type Action } from "./spotify";
+  let { tablets, person }: {tablets: All["tablets"]; person?: All["people"][number]} = $props();
+  let target = $state("");
+  let tablet = $derived(tablets.find(t => t.id === target) ?? tablets[0]);
   let id = $state(configured()), linked = $state(connected()), busy = $state(true), note = $state("");
   let link = $state<string>();
   let copied = $state(false);
@@ -30,6 +36,7 @@
     } catch (error) { note = error instanceof SpotifyError ? error.message : "Couldn’t reach Spotify. Check the connection and app settings."; }
     finally { linked = connected(); busy = false; }
   }
+  $effect(() => { if (music.status && !connected()) linked = false; });
   onMount(() => { void run(); });
 </script>
 
@@ -70,8 +77,33 @@
     {#if linked}
       <div class="controls">
         <button disabled={busy} onclick={() => run("currently-playing")}>Refresh</button>
-        <button disabled={busy} onclick={() => { disconnect(); link = undefined; linked = false; note = "Disconnected from this tab."; }}>Disconnect</button>
+        <button disabled={busy} onclick={() => { stopMusic(); disconnect(); link = undefined; linked = false; note = "Disconnected from this tab."; }}>Disconnect</button>
       </div>
+      {#if person && tablet}
+        <div class="share">
+          <strong>Now Playing for {person.name}</strong>
+          {#if music.tablet}
+            <button onclick={() => stopMusic()}>Stop sharing</button>
+          {:else}
+            {#if tablets.length > 1}
+              <select aria-label="Spotify tablet" bind:value={target}>
+                {#each tablets as t, i}<option value={t.id}>{t.name} · {i+1}</option>{/each}
+              </select>
+            {/if}
+            <p>Share titles, artwork and playback controls with {tablet.name} for up to two hours. Keep this tab open. Music stays on the active Spotify device.</p>
+            <button class="connect" disabled={busy} onclick={() => {
+              if (!prefs.widgets.includes("spotify")) {
+                prefs.widgets.splice(prefs.widgets[0] === "start" ? 1 : 0, 0, "spotify");
+                save();
+              }
+              shareMusic(tablet!.id, person!.id);
+            }}>{prefs.widgets.includes("spotify") ? "Share with tablet" : "Add widget and share"}</button>
+          {/if}
+          <small role="status">{music.status}</small>
+        </div>
+      {:else}
+        <p>Pair a tablet and select a profile to use the Now Playing widget.</p>
+      {/if}
     {/if}
   </div>
 </div>
@@ -83,6 +115,8 @@
   img { width: 2rem; height: 2rem; border-radius: .5rem; }
   .body { display: grid; gap: .8rem; padding: 1rem; border-top: 1px solid #ffffff18; }
   .body p, small { margin: 0; color: var(--label-2); line-height: 1.45; }
+  .share { display:grid; gap:.65rem; border-top:1px solid #fff2; padding-top:1rem; }
+  .share button { text-transform:none; }
   .controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(6.5rem,1fr)); gap: .5rem; }
   .body button, input, code { background: #8883; color: inherit; padding: .75rem 1rem; border-radius: .8rem; text-transform: capitalize; }
   .body .copy { text-transform: none; margin: .5rem 0; }

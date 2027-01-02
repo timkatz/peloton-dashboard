@@ -479,6 +479,26 @@ Disconnect before sharing, and use [Spotify apps](https://www.spotify.com/accoun
 to revoke the grant. This connection does not sign in the tablet’s web player.
 Netflix’s Android mobile app still requires sign-in on the tablet.
 
+### Show Now Playing on the tablet
+
+Select a profile in the companion and open **Settings → Connected Accounts**.
+With Spotify connected, choose the paired tablet and **Add widget and share**.
+If the widget is already in your layout, choose **Share with tablet**. You can
+also add, remove or reorder **Spotify Now Playing** in **Settings → Widgets**.
+Keep the same profile selected on both devices and leave the companion tab open
+and awake. Background browser throttling may interrupt updates.
+
+The dashboard shows Spotify artwork and links to the current item. Previous,
+play, pause and next control the active Spotify device. Audio stays on that
+device. Sharing does not sign the tablet in. Anyone using that tablet profile
+can control the music while sharing, so use a trusted private network.
+
+**Stop sharing** leaves the widget in place. Sharing also ends when you change
+companion profiles, disconnect Spotify, leave the page or reach two hours.
+The relay keeps display fields and short-lived music commands in memory only,
+expiring after 15 seconds without contact. Spotify tokens stay in the browser.
+The dashboard hides the card’s content during dashboard screen sharing.
+
 ### Sign in from a phone or computer
 
 | Dock & Apps | Companion keyboard |
