@@ -254,6 +254,20 @@ async function test() {
     await click("Stop sharing");
     await card.getByText("Share from Connected Accounts").waitFor({timeout:8500});
     assert.ok(!(await (await fetch(companion+"/api/all")).text()).includes("Example artist"));
+    const automatic = page.getByRole("checkbox",{name:/Keep sharing past/});
+    assert.equal(await automatic.isChecked(), false);
+    await automatic.check();
+    await click("Share with tablet");
+    await card.getByText("Example artist").waitFor({timeout:22000});
+    await page.reload();
+    await page.getByText("Spotify sharing · Apps").waitFor();
+    await page.evaluate(() => { location.hash = "accounts"; });
+    await page.getByText(/Sharing while this tab stays open/).waitFor();
+    await card.getByText("Example artist").waitFor({timeout:22000});
+    await click("Stop sharing");
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("stride.music.resume")),null);
+    await card.getByText("Share from Connected Accounts").waitFor({timeout:8500});
+    assert.equal(commands.length,5);
     let quotaCalls = 0;
     await page.route("https://api.spotify.com/v1/me/player/next", route => {
       quotaCalls++;

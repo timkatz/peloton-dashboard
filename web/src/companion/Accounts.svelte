@@ -7,6 +7,7 @@
   import { SpotifyError } from "./spotifyLimits";
   import { canConnect, authorize, configured, connected, disconnect, finishLogin, player, redirect, type Action } from "./spotify";
   let { tablets, person }: {tablets: All["tablets"]; person?: All["people"][number]} = $props();
+  let automatic = $state(false);
   let target = $state("");
   let tablet = $derived(tablets.find(t => t.id === target) ?? tablets[0]);
   let id = $state(configured()), linked = $state(connected()), busy = $state(true), note = $state("");
@@ -83,6 +84,7 @@
         <div class="share">
           <strong>Now Playing for {person.name}</strong>
           {#if music.tablet}
+            <small>{music.automatic ? "Sharing while this tab stays open, including after refresh." : "Sharing for up to two hours."}</small>
             <button onclick={() => stopMusic()}>Stop sharing</button>
           {:else}
             {#if tablets.length > 1}
@@ -90,13 +92,14 @@
                 {#each tablets as t, i}<option value={t.id}>{t.name} · {i+1}</option>{/each}
               </select>
             {/if}
-            <p>Share titles, artwork and playback controls with {tablet.name} for up to two hours. Keep this tab open. Music stays on the active Spotify device.</p>
+            <p>Share titles, artwork and playback controls with {tablet.name} for {automatic ? "as long as this tab stays open" : "up to two hours"}. Keep this tab open. Music stays on the active Spotify device.</p>
+            <label><input type="checkbox" bind:checked={automatic} /> Keep sharing past two hours and resume on refresh</label>
             <button class="connect" disabled={busy} onclick={() => {
               if (!prefs.widgets.includes("spotify")) {
                 prefs.widgets.splice(prefs.widgets[0] === "start" ? 1 : 0, 0, "spotify");
                 save();
               }
-              shareMusic(tablet!.id, person!.id);
+              shareMusic(tablet!.id, person!.id, automatic);
             }}>{prefs.widgets.includes("spotify") ? "Share with tablet" : "Add widget and share"}</button>
           {/if}
           <small role="status">{music.status}</small>
@@ -116,6 +119,7 @@
   .body { display: grid; gap: .8rem; padding: 1rem; border-top: 1px solid #ffffff18; }
   .body p, small { margin: 0; color: var(--label-2); line-height: 1.45; }
   .share { display:grid; gap:.65rem; border-top:1px solid #fff2; padding-top:1rem; }
+  .share input { display:inline-block; width:1.15rem; height:1.15rem; vertical-align:middle; margin:0 .35rem 0 0; accent-color:#1ed760; }
   .share button { text-transform:none; }
   .controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(6.5rem,1fr)); gap: .5rem; }
   .body button, input, code { background: #8883; color: inherit; padding: .75rem 1rem; border-radius: .8rem; text-transform: capitalize; }

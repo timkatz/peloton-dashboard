@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { music, stopMusic } from "./music.svelte";
+  import { music, resumeMusic, stopMusic } from "./music.svelte";
   import Calendar from "./Calendar.svelte";
   import Count from "../lib/Count.svelte";
   // Everyone's workouts, on a phone or a computer.
@@ -60,6 +60,7 @@
   let person = $derived(all?.people.find((p) => p.id === who) ?? all?.people[0]);
   $effect(() => { if (all && person) { const a = $state.snapshot(all) as All, p = $state.snapshot(person); untrack(() => showPerson(a, p)); } });
   $effect(() => {
+    if (all) resumeMusic(person?.id ?? "", all.tablets.map(t => t.id), prefs.widgets.includes("spotify"));
     if (music.tablet && (person?.id !== music.person || !all?.tablets.some(t => t.id === music.tablet) || !prefs.widgets.includes("spotify"))) stopMusic();
   });
   let everything = $derived((all?.workouts ?? []).filter((w) => w.person === person?.id));

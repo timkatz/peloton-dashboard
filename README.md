@@ -494,7 +494,11 @@ device. Sharing does not sign the tablet in. Anyone using that tablet profile
 can control the music while sharing, so use a trusted private network.
 
 **Stop sharing** leaves the widget in place. Sharing also ends when you change
-companion profiles, disconnect Spotify, leave the page or reach two hours.
+companion profiles, disconnect Spotify, close the tab or reach two hours.
+To keep sharing beyond two hours and through a reload, select **Keep sharing
+past two hours and resume on refresh** before sharing. This applies only to
+the chosen tablet and profile in this authorized tab. Closing the browser
+stops the relay. No Spotify credentials are saved on the server.
 The relay keeps display fields and short-lived music commands in memory only,
 expiring after 15 seconds without contact. Spotify tokens stay in the browser.
 The dashboard hides the card’s content during dashboard screen sharing.
