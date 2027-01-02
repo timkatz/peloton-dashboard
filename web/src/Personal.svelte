@@ -11,7 +11,7 @@
   import { clock } from "./lib/clock.svelte";
   import Icon from "./lib/Icon.svelte";
   import "./lib/settings.css";
-  import { SITES, PLEZY, plexTarget } from "./lib/sites";
+  import { SITES, PLEZY, LANDSCAPE, MOBILE_VIEWTUBE, dockTarget } from "./lib/sites";
   import { findPlaces, prefs, refreshWeather, save, ui, WIDGETS, type WidgetId } from "./lib/store.svelte";
   import { NATURE, PATTERNS, TINTS, tintById, tintStyle } from "./lib/wallpapers";
   import { standbyFaces } from "./standby/faces";
@@ -62,7 +62,7 @@
   const allApps = $derived([
     ...Object.entries(SITES).filter(([id]) => id !== "site:plex" || !prefs.dock.includes(PLEZY)
       || prefs.dock.includes(id) || !apps.some(a => a.id === PLEZY)).map(([id, s]) => ({ id, name: s.name })),
-    ...apps.filter(a => a.id !== PLEZY || prefs.dock.includes(PLEZY)),
+    ...apps.filter(a => a.id !== MOBILE_VIEWTUBE && a.id !== LANDSCAPE && (a.id !== PLEZY || prefs.dock.includes(PLEZY))),
   ]);
   // Scenic routes predates custom layouts and remains available on older profiles.
   let ordered = $derived(prefs.widgets.includes("trails") ? prefs.widgets : [...prefs.widgets, "trails" as const]);
@@ -118,9 +118,10 @@
     {#if browse}<Catalog {apps} {remote} close={() => ui.settings = null} />{/if}
     {#snippet dockRow(id: string, name: string, included: boolean)}
       {const brand = $derived(brandFor(id))}
-      {const destination = $derived(plexTarget(id, apps))}
+      {const destination = $derived(dockTarget(id, apps))}
       <span class="app"><AppIcon {id} size="2.35rem" /><span class="appname">{name}
         {#if destination === PLEZY && id !== destination}<small>Opens Plezy</small>
+        {:else if destination === LANDSCAPE}<small>Opens ViewTube Landscape</small>
         {:else if remote}<small>{id.startsWith("site:") ? "Website" : "Tablet app"}</small>{/if}
       </span></span>
       <span class="acts">

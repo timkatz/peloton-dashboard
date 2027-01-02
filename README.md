@@ -406,7 +406,7 @@ Android asks for Location permission because it needs it to look for Bluetooth b
 
 | App | How it opens |
 | --- | --- |
-| YouTube, Plex | Their websites, inside the dashboard |
+| YouTube, Plex | ViewTube Landscape and Plezy when installed, otherwise their websites |
 | Audible, Spotify | Their web players, which keep playing under everything else |
 | Netflix and anything else installed | The app itself |
 
@@ -461,11 +461,17 @@ In **Settings → Dock & Apps → App catalog**, search by name or filter to
 The companion shows the most recently synced app list. A shortcut does
 not install software. Only enter TV codes displayed by the provider itself.
 
-[ViewTube](https://github.com/Astrionix/ViewTube/tree/v1.16.1) is an optional
-unofficial client. Its touch interface launched signed out in landscape on
-one Tread. Prefer signed-out use. It declares microphone, overlay and package
-installation permissions and permits cleartext traffic and backups. YouTube
-Web remains separate. Google sign-in is unverified.
+The **YouTube** dock shortcut opens **ViewTube Landscape** when installed.
+Otherwise it opens YouTube Web. **All apps → YouTube Web** keeps the browser
+available even with the native app installed. They use separate logins.
+
+ViewTube Landscape is an optional, unofficial local variant. Open **You →
+Sign in**, scan the QR code with your phone and review Google's consent
+screen before approving. Signed-out playback, landscape Back navigation and
+QR sign-in were confirmed on a Tread. Stride does not bundle the player.
+The [original ViewTube v1.16.1](https://github.com/Astrionix/ViewTube/tree/v1.16.1)
+forces portrait when leaving fullscreen, so Stride excludes it from launch
+and resolves old pins to the same YouTube shortcut.
 
 The tested Android 10 tablet has no Play Store, Google Play Services or TV
 features. Video decoders and a Widevine service alone do not confirm playback.

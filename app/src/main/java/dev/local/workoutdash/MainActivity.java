@@ -59,7 +59,8 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private static final String HOME = "https://dash.local";
     private static final Set<String> HIDDEN = new HashSet<>(Arrays.asList(
-        "com.leanbitlab.ltvL", "com.android.traceur", "com.android.webview", "com.android.webview.devtools"));
+        // Mobile ViewTube forces portrait on Back. Only offer the landscape fork.
+        "io.github.aleixrodriala.arc", "com.leanbitlab.ltvL", "com.android.traceur", "com.android.webview", "com.android.webview.devtools"));
 
     // A synced shortcut can outlive the app picker. Apply the same exclusions at launch.
     static boolean allowedApp(String id, String self) {

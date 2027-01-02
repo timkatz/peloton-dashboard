@@ -115,6 +115,8 @@ public class PrismDiagnosticReaderAndroidTest {
         String self = "dev.local.workoutdash";
         assertFalse(MainActivity.allowedApp(PACKAGE, self));
         assertFalse(MainActivity.allowedApp(self, self));
+        assertFalse(MainActivity.allowedApp("io.github.aleixrodriala.arc", self));
+        assertTrue(MainActivity.allowedApp("dev.local.viewtubelandscape", self));
         assertTrue(MainActivity.allowedApp("com.peloton.activity", self));
         assertTrue(MainActivity.allowedApp("org.mozilla.firefox", self));
     }

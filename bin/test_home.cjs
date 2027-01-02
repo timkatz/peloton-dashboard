@@ -47,13 +47,16 @@ async function test() {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await shot("small");
     await page.setViewportSize({width:1280,height:720});
-    all.settings.push({person:"*", key:"apps", at:1, value:[{id:"com.edde746.plezy",name:"Plezy"},{id:"io.github.aleixrodriala.arc", name:"ViewTube"}]});
+    all.settings.push({person:"*", key:"apps", at:1, value:[{id:"com.edde746.plezy",name:"Plezy"},{id:"io.github.aleixrodriala.arc", name:"ViewTube"},{id:"dev.local.viewtubelandscape",name:"ViewTube Landscape"}]});
     await page.reload();
     await page.getByRole("button",{name:"Apps & sign-in",exact:true}).click();
     await page.getByRole("button",{name:"Sign in to Plex",exact:true}).click();
     await page.getByText("Show QR Code",{exact:true}).waitFor();
     assert.equal(await page.locator(".signin input,.signin a").count(),0);
     assert.equal(await page.getByRole("button",{name:"Add Plezy"}).count(),0);
+    await page.getByRole("button",{name:"Sign in to YouTube",exact:true}).click();
+    await page.getByText("Sign in with ViewTube Landscape",{exact:true}).waitFor();
+    assert.equal(await page.locator(".signin input").count(),0);
     await page.locator(".catalog-toggle").click();
     await page.locator(".catalog input").fill("ViewTube");
     await page.locator(".catalog article").getByText("Installed",{exact:true}).waitFor();

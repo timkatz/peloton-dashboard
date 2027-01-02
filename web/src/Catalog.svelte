@@ -1,18 +1,19 @@
 <script lang="ts">
   import AppIcon from "./lib/AppIcon.svelte";
   import { catalog } from "./lib/catalog";
-  import { PLEZY, SITES } from "./lib/sites";
+  import { PLEZY, SITES, dockTarget, LANDSCAPE, YOUTUBE } from "./lib/sites";
   import { native, type AppInfo } from "./lib/native";
   import { prefs, save } from "./lib/store.svelte";
   let { apps, remote, close }: {apps:AppInfo[]; remote:boolean; close:()=>void} = $props();
   let search = $state(""), readyOnly = $state(false);
   let entries = $derived(catalog.map(item => {
-    const installed = apps.some(a => a.id === item.id);
-    const web = item.id.startsWith("site:") || (item.id === PLEZY && !installed);
+    const destination = dockTarget(item.id, apps);
+    const installed = apps.some(a => a.id === destination);
+    const web = destination.startsWith("site:") || (item.id === PLEZY && !installed);
     const pin = item.id === PLEZY && !(installed && prefs.dock.includes(PLEZY)) ? "site:plex" : item.id;
-    return {item, installed, web, pin};
+    return {item, installed, web, pin, destination};
   }).filter(({item,installed,web}) => (!readyOnly || installed || web) &&
-    (item.name+" "+(item.id === PLEZY ? "Plezy" : "")).toLowerCase().includes(search.trim().toLowerCase())));
+    (item.name+" "+(item.id === PLEZY ? "Plezy" : item.id === YOUTUBE ? "ViewTube Landscape" : "")).toLowerCase().includes(search.trim().toLowerCase())));
   function toggle(id:string) {
     prefs.dock = prefs.dock.includes(id) ? prefs.dock.filter(k=>k!==id) : [...prefs.dock,id];
     save();
@@ -26,18 +27,18 @@
   </div>
   <p>{remote ? "Based on the most recent tablet app list. Dock changes sync with this profile." : "Pin a shortcut or open an app here."} Installing apps is separate.</p>
   <div class="shelf">
-    {#each entries as {item,installed,web,pin} (item.id)}
+    {#each entries as {item,installed,web,pin,destination} (item.id)}
       <article class={{available:installed || web}}>
         <header>
           {#if "mark" in item}<b style:color={item.color}>{item.mark}</b>
           {:else}<AppIcon id={item.id} size="2.9rem" />{/if}
-          <div><strong>{item.name}</strong><small>{web ? "Website" : installed ? item.id===PLEZY ? "Plezy installed" : "Installed" : "Not detected"}</small></div>
+          <div><strong>{destination === LANDSCAPE ? "YouTube · ViewTube Landscape" : item.name}</strong><small>{web ? "Website" : installed ? item.id===PLEZY ? "Plezy installed" : "Installed" : "Not detected"}</small></div>
         </header>
-        <p>{item.id===PLEZY && web ? "Choose email sign-in and tap Keyboard for a phone QR. Install Plezy separately for direct Plex approval." : item.help}</p>
+        <p>{destination === LANDSCAPE ? "In this unofficial player, choose You → Sign in and scan the QR code. For the website, use All apps → YouTube Web." : item.id===PLEZY && web ? "Choose email sign-in and tap Keyboard for a phone QR. Install Plezy separately for direct Plex approval." : item.help}</p>
         <footer>
           {#if installed || web}
             {#if !remote}
-              <button class="open" onclick={() => { close(); if (web) native.openSite(SITES[pin]!.url); else native.openApp(item.id); }}>Open</button>
+              <button class="open" onclick={() => { close(); if (web) native.openSite(SITES[pin]!.url); else native.openApp(destination); }}>Open</button>
             {/if}
             <button aria-label="{prefs.dock.includes(pin) ? 'Unpin' : 'Pin'} {item.name}" aria-pressed={prefs.dock.includes(pin)} onclick={() => toggle(pin)}>{prefs.dock.includes(pin) ? "Pinned ✓" : "+ Dock"}</button>
           {/if}

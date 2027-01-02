@@ -33,8 +33,8 @@ export function show(all: All, person: { id: string; goal: number; streak: "days
   else if (different().length) return;
   const next = structuredClone(initial) as Record<string, unknown>;
   for (const s of all.settings) if (s.person === person.id) next[s.key] = s.value;
-  for (const k of SETTINGS) known[k] = JSON.stringify(next[k]);
   taking = true;
   adopt({ ...Object.fromEntries(SETTINGS.map((k) => [k, next[k]])), goal: person.goal, streak: person.streak });
+  for (const k of SETTINGS) known[k] = JSON.stringify(prefs[k]);
   taking = false;
 }

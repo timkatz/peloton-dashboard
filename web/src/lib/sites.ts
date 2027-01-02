@@ -8,6 +8,17 @@ export const SITES: Record<string, { name: string; url: string }> = {
 
 // Keep the synced dock ID stable across tablets with different installed apps.
 export const PLEZY = "com.edde746.plezy";
-export function plexTarget(id: string, apps: { id: string }[]) {
-  return id === "site:plex" && apps.some(app => app.id === PLEZY) ? PLEZY : id;
+export const LANDSCAPE = "dev.local.viewtubelandscape";
+export const MOBILE_VIEWTUBE = "io.github.aleixrodriala.arc";
+export const YOUTUBE = "site:youtube";
+
+export function dockTarget(id: string, apps: { id: string }[]) {
+  const player = id === YOUTUBE ? LANDSCAPE : id === "site:plex" ? PLEZY : undefined;
+  return player && apps.some(app => app.id === player) ? player : id;
+}
+
+// Old profiles may have pinned the package as well as the website.
+export function normalizeDock(ids: string[]) {
+  if (!ids.some(id => id === MOBILE_VIEWTUBE || id === LANDSCAPE)) return ids;
+  return [...new Set(ids.map(id => id === MOBILE_VIEWTUBE || id === LANDSCAPE ? YOUTUBE : id))];
 }

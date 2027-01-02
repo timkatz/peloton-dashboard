@@ -1,4 +1,5 @@
 // Everything the user can change, kept on the tablet.
+import { normalizeDock } from "./sites";
 import type { Mode, Workout } from "./activity";
 import { clockStyle } from "./format";
 import { isTread, native, readings, type Readings } from "./native";
@@ -46,6 +47,7 @@ function load(): typeof initial {
     const kept = JSON.parse(localStorage.getItem(keyFor("dash")) ?? "{}");
     // Version 0.2 had a timer and no goals.
     if (kept.widgets?.includes("timer")) kept.widgets = kept.widgets.flatMap((w: string) => (w === "timer" ? ["goal", "streak"] : [w]));
+    if (Array.isArray(kept.dock)) kept.dock = normalizeDock(kept.dock);
     return { ...structuredClone(initial), ...kept };
   } catch { return structuredClone(initial); }
 }
@@ -60,6 +62,7 @@ clockStyle.hour24 = prefs.clock24;
 export function adopt(part: Partial<typeof initial>) {
   const moved = "place" in part && JSON.stringify(part.place) !== JSON.stringify(prefs.place);
   Object.assign(prefs, part);
+  if (part.dock) prefs.dock = normalizeDock(part.dock);
   save();
   if (moved) void refreshWeather();
 }
