@@ -5,6 +5,7 @@ export interface Heart { state: "off" | "searching" | "connecting" | "live" | "b
 export interface Audio { open: boolean; app: string; playing: boolean; title: string; author: string; art: string }
 
 export interface Readings {
+  motionAgoMs?: number; confirmedRest?: boolean;
   autoMs?: number; autoState?: "waiting" | "recording" | "paused" | "expired";
   mph?: number; grade?: number; miles?: number; peak_mph?: number; peak_grade?: number; partial?: boolean;
 }
@@ -74,6 +75,9 @@ interface Bridge {
   collectMetrics?(session: number, enabled: boolean): void;
   collectionState?(): string;
   recordMetrics(session: number, on: boolean, restored: boolean): void;
+  watchMovement?(enabled:boolean):void;
+  restoreMeasured?(id: number, miles: number, speed: number, grade: number): void;
+  claimMovement?(id:number):boolean;
   recordAutomatic?(session: number, on: boolean, saved: number, restored: boolean): void;
   workoutBar?(session: number, show: boolean, elapsed: number): void;
   readings(): string;

@@ -343,6 +343,16 @@ public class MainActivity extends Activity {
             machine.stats.record(session, on, restored, android.os.SystemClock.elapsedRealtime());
             timerChanged(session, on);
         }
+        // Local recorder only. Neither call starts Peloton metrics collection.
+        @JavascriptInterface public void watchMovement(boolean enabled) {
+            machine.stats.watchMovement(enabled, android.os.SystemClock.elapsedRealtime());
+        }
+        @JavascriptInterface public void restoreMeasured(long id, double miles, double speed, double grade) {
+            machine.stats.restoreMeasured(id, miles, speed, grade);
+        }
+        @JavascriptInterface public boolean claimMovement(long id) {
+            return machine.stats.claimMovement(id);
+        }
         @JavascriptInterface public void recordAutomatic(long session, boolean on, long saved, boolean restored) {
             ui.post(() -> manualTimer(0));
             machine.stats.recordAutomatic(session, on, saved, restored, android.os.SystemClock.elapsedRealtime());

@@ -175,7 +175,9 @@
   {#if !session.on || session.auto}
     <p>{!session.on ? "Timer paused" : tread.autoState === "recording" ? "Auto recording" : seconds ? "Auto paused · Waiting for distance" : "Auto record · Waiting for distance"}</p>
   {/if}
-  {#if session.auto}
+  {#if session.handsFree}
+    <p>{!session.on ? "Resume to continue hands-free recording." : tread.confirmedRest ? "No movement detected · Saving after two minutes without progress" : "Hands-free · Finish to review before saving"}</p>
+  {:else if session.auto}
     <div class="reader">
       <div>
         <strong>Auto record · {session.on ? "This workout only" : "Paused"}</strong>

@@ -71,6 +71,14 @@ async function test() {
         startLiveMetrics: id => { (window.liveStarts ??= []).push(id); },
         collectionState: () => "off",
         workoutBar: (id, show) => { window.visibleBar = show; },
+        watchMovement: on => { window.watching = on; },
+        claimMovement: id => {
+          if (!window.watching || !window.recorder?.motionAgoMs) return false;
+          window.watching = false;
+          window.claimed = id;
+          return true;
+        },
+        recordMetrics: () => { window.autoOn = false; },
         recordAutomatic: (id, on) => { window.autoOn = on; },
         justRunStatus: () => JSON.stringify(window.justRun || { enabled: false, connected: false }),
         treadTelemetry: () => JSON.stringify(window.telemetry),
@@ -345,6 +353,9 @@ async function test() {
     assert.equal(await dash.evaluate(() => JSON.parse(localStorage.session).saved), 8000);
     await button(dash, "Workout details").click();
     await dash.getByText("Timer paused", { exact: true }).waitFor();
+    await finish();
+    await button(dash, "Don't save").click();
+    await testHandsFree(dash, page);
     assert.deepEqual(errors, []);
     console.log("Passed viewer checks, private telemetry preview and synthetic recorder-to-history checks.");
   } finally {
@@ -356,5 +367,57 @@ async function test() {
     }
     fs.rmSync(dir, { recursive: true, force: true });
   }
+}
+async function testHandsFree(dash, page) {
+  const frames = execFileSync("bin/simulate-tread", ["-"], {encoding:"utf8",input:[
+    "0 watch", "190000 sample 0 1 2 unknown", "191000 sample 3 2 2 unknown",
+    "195000 sample 3 2 2.004 unknown", "195001 claim", "196000 sample 0 2 2.004 unknown",
+    "198000 sample 0 2 2.004 unknown", "315000 tick"
+  ].join("\n")}).trim().split("\n").map(line=>JSON.parse(line).readings);
+  const feed = stats => dash.evaluate(s => { window.recorder=s; }, stats);
+  const count = () => dash.evaluate(()=>JSON.parse(localStorage.history || "[]").length);
+  const before = await count();
+  await dash.goto("https://dash.local/index.html?settings=profile");
+  const toggle = dash.getByRole("switch",{name:"Hands-free recording"});
+  assert.equal(await toggle.getAttribute("aria-checked"),"false");
+  await toggle.click();
+  assert.ok(!await dash.evaluate(()=>window.watching));
+  await dash.getByRole("button",{name:"Done",exact:true}).click();
+  await dash.waitForFunction(()=>window.watching);
+  await dash.goto("https://dash.local/index.html");
+  await dash.waitForFunction(()=>window.watching);
+  await feed(frames[1]);
+  await dash.getByText("Hands-free · Ready").waitFor();
+  assert.equal(await count(),before);
+  assert.ok(!await dash.evaluate(()=>window.claimed));
+  await feed(frames[3]);
+  await dash.waitForFunction(()=>window.claimed && window.autoOn);
+  assert.ok(!await dash.evaluate(()=>window.liveStarts));
+  await feed(frames[6]);
+  await dash.getByText(/Saving after two minutes/).waitFor();
+  assert.equal(await count(),before);
+  await feed(frames[7]);
+  await dash.getByText(/saved · View activity/).waitFor();
+  assert.equal(await count(),before+1);
+  const entry=await dash.evaluate(()=>JSON.parse(localStorage.history).at(-1));
+  assert.equal(entry.at,await dash.evaluate(()=>window.claimed));
+  assert.equal(entry.more.active_seconds,4);
+  assert.equal(entry.more.peak_grade,2);
+  assert.equal(entry.miles,.004);
+  assert.equal(entry.bpm,undefined);
+  await dash.waitForFunction(()=>window.watching && !JSON.parse(localStorage.session).active);
+  await dash.waitForTimeout(2600);
+  const synced=await (await fetch(page+"/api/all")).json();
+  assert.equal(synced.workouts.filter(w=>w.more?.from==="hands-free" && w.at===entry.at).length,1);
+  assert.ok(!synced.settings.some(s=>s.key==="handsFree"));
+  // A broken feed while moving must not trigger a silent save.
+  await feed(frames[3]);
+  await dash.waitForFunction(()=>window.autoOn);
+  await feed({...frames[7],confirmedRest:false});
+  await dash.getByText(/Observed peaks/).waitFor();
+  assert.equal(await count(),before+1);
+  await dash.getByRole("button",{name:"Don't save"}).click();
+  assert.ok(!await dash.evaluate(()=>window.liveStarts));
+  console.log("Hands-free opt-in, detection, auto-save, sync, rearming and missing-stop review passed.");
 }
 test().catch(e => { console.error(e.message.slice(0, 350)); process.exitCode = 1; });

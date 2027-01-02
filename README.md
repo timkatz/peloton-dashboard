@@ -176,6 +176,24 @@ Only synthetic tests have shown paired readings on this build.
 
 #### Auto record and floating stats
 
+**Settings → Profile → Hands-free recording** is off by default. Enable it
+once for the selected person on this Tread. Keep Stride open and select Walk
+or Run. The tile shows **Hands-free · No feed** if no fresh speed and incline
+pair is available. Stride only listens to readings already published by
+Peloton. It cannot detect a workout without an advancing distance counter.
+You can still use the regular Start button while idle.
+
+With hands-free recording enabled, detection continues while another app is
+in front. It waits during profile selection, settings, dashboard sharing and
+standby. Check the selected person before leaving the dashboard. After at
+least one second of measured activity, Stride uses the first measured interval
+as the start time. Repeated zero-speed readings with stable distance and two
+minutes without progress save the measured workout to history. If Android
+suspends the dashboard, saving may wait until you return. Without a measured
+stop, or if a nearby Peloton import exists, Stride opens review instead.
+Tap **Finish** to review or discard early. This mode never requests live
+tracking or controls the machine.
+
 On the Tread, **Auto record** on the Start tile listens for one workout
 under the selected profile. Stride counts time between fresh positive
 speed readings with incline and an advancing distance counter. Rounded
@@ -187,8 +205,9 @@ you choose **Resume timer**. While waiting for the first interval, choose
 **Finish** pauses automatic recording for review. You decide what to save.
 An empty session can be discarded. Heart rate stays visible, but the band
 average includes waiting time, so Stride omits it from automatic entries.
-After a restart, automatic sessions reopen paused with the last saved time.
-Check miles before saving because the distance and peaks live in memory.
+After a restart, automatic sessions reopen paused for review with the last
+saved time and any checkpointed distance and peaks. Check the totals before
+saving because readings may have been missed.
 
 In Free Walk or Free Run, **Show Stride stats** puts a readout over
 Stride videos and inside the existing return button in other apps.

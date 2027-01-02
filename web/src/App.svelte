@@ -21,7 +21,7 @@
   import Settings from "./Settings.svelte";
   import { endView, sharing, visibleDashboard } from "./lib/view.svelte";
   import { SITES } from "./lib/sites";
-  import { checkAuto, elapsed, history, look, markLap, pauseSession, prefs, reviewSession, save, session, startSession, ui, weather, type WidgetId } from "./lib/store.svelte";
+  import { checkAuto, claimWorkout, detection, supportsDetection, elapsed, history, look, markLap, pauseSession, prefs, reviewSession, save, session, startSession, ui, weather, type WidgetId } from "./lib/store.svelte";
   import { GROUPS, type Video } from "./lib/videos";
   import { tintStyle } from "./lib/wallpapers";
   import { standbyFaces } from "./standby/faces";
@@ -104,18 +104,43 @@
     tread = readings();
   }
 
+  let watchOwner = $derived(supportsDetection && prefs.handsFree && !session.active &&
+    (prefs.mode === "walk" || prefs.mode === "run") && !people.choosing && !ui.standby &&
+    !ui.settings && !ui.activity && !ui.finish && !sharing.active && !sharing.joining
+      ? people.current + "/" + prefs.mode : "");
+  $effect(() => {
+    // Never transfer pending evidence between profiles or workout modes.
+    if (!watchOwner) return;
+    native.watchMovement?.(true);
+    return () => native.watchMovement?.(false);
+  });
+  $effect(() => {
+    if (!detection.saved) return;
+    const timeout = setTimeout(() => detection.saved = "", 8000);
+    return () => clearTimeout(timeout);
+  });
+  function refreshWorkout() {
+    tread = readings();
+    if (watchOwner && claimWorkout(tread)) {
+      details = true;
+      explore = forecastOpen = ui.apps = false;
+    }
+    if (session.active) touched = Date.now();
+    checkAuto(tread);
+    if (!session.active) details = false;
+  }
+
   // Idle: after a while with no touch, the chosen face takes over. Never behind a video or app.
   let touched = Date.now();
   window.addEventListener("pointerdown", () => (touched = Date.now()), true);
   window.dashAway = (away) => {
     ui.away = away;
     touched = Date.now();
-    if (!away) { tread = readings(); checkAuto(tread); apps = installed(); sound = audio(); }
+    if (!away) { refreshWorkout(); apps = installed(); sound = audio(); }
   };
   setInterval(() => {
-    if (ui.away && !session.auto) return;
-    tread = readings();
-    checkAuto(tread);
+    if (ui.away && !session.auto && !watchOwner) return;
+    refreshWorkout();
     if (ui.away) return;
     pulse = heart();
     sound = audio();
@@ -191,6 +216,9 @@
     <button class="me" aria-label="{me().name}. Change person" disabled={session.active} onclick={() => (people.choosing = true)}><Avatar person={me()} size="3.25rem" /></button>
   </header>
 
+  {#if detection.saved && !session.active}
+    <button class="saved" onclick={() => { detection.saved = ""; ui.activity = true; }}>{detection.saved} · View activity</button>
+  {/if}
   {#if editing}
     <div class="editor">Drag within a row to move · Tap a favorite to unpin
       <button onclick={() => ui.settings = "widgets"}>Widgets</button>
@@ -230,7 +258,7 @@
                 <button class="auto" onclick={() => start(true)}>Auto record</button>
               {/if}
             </div>
-            <div class="hint"><span>{liveStart ? "Timer + live metrics" : "Starts the timer"}</span>
+            <div class="hint"><span>{watchOwner ? (tread.mph == null || tread.grade == null ? "Hands-free · No feed" : "Hands-free · Ready") : liveStart ? "Timer + live metrics" : "Starts the timer"}</span>
               {#if liveStart}<button onclick={() => start(false, true)}>Timer only</button>{/if}
             </div>
           </div>
@@ -354,6 +382,7 @@
 </div>
 
 <style>
+  .saved {align-self:center;background:#0b312eeb;color:#bdffe8;border-radius:2rem;padding:.8rem 1.4rem}
   .editor { display:flex;align-items:center;gap:.7rem;align-self:center;background:#071d28df;padding:.5rem .5rem .5rem 1.3rem;border-radius:3rem; }
   .editor button { padding:.8rem 1rem;background:#ffffff24;border-radius:2rem; }
   .editor button:last-child { background:white;color:#143431; }

@@ -13,7 +13,7 @@
   import PhotoCrop from "./lib/PhotoCrop.svelte";
   import { toDataURL } from "./lib/photo";
   import Sheet from "./lib/Sheet.svelte";
-  import { prefs, removePerson, save, session, ui, type Page } from "./lib/store.svelte";
+  import { supportsDetection, prefs, removePerson, save, session, ui, type Page } from "./lib/store.svelte";
 
   let { apps, pulse }: { apps: AppInfo[]; pulse: Heart } = $props();
 
@@ -85,6 +85,15 @@
           <div class="item"><span>Name</span><input type="text" maxlength="20" value={me().name} onchange={(e) => { const n = e.currentTarget.value.trim(); if (n) { me().name = n; keepPeople(); } else e.currentTarget.value = me().name; }} /></div>
           <button class="item" disabled={session.active} onclick={() => { ui.settings = null; people.choosing = true; }}><span>Switch or add a person</span><span class="value">{session.active ? "After this workout" : `${people.list.length} on this tablet`}</span></button>
         </div>
+        {#if supportsDetection}
+          <div class="section">
+            <div class="item"><span>Hands-free recording</span>
+              <button class="switch" role="switch" aria-label="Hands-free recording" aria-checked={prefs.handsFree}
+                disabled={session.active} onclick={() => set(() => prefs.handsFree = !prefs.handsFree)}></button>
+            </div>
+          </div>
+          <p>On this Tread only. With {me().name} selected, Stride listens for speed and distance from Peloton, even while another app is open. It saves after a measured stop and two minutes without progress. If no readings arrive, use Start walk or Start run instead.</p>
+        {/if}
         <div class="group"><span class="label">Picture</span>
           <div class="section">
             <label class="item blue"><span>{me().photo ? "Change photo" : "Upload a photo"}</span><input class="file" type="file" accept="image/*" onchange={choosePhoto} /></label>

@@ -88,4 +88,88 @@ public class AutoRecordTest {
         stats.record(2, true, false, 9300);
         assertEquals("", stats.readout(9300, false));
     }
+    @Test public void handsFreeCanWaitThenClaimWithoutLosingTheFirstInterval() {
+        stats.watchMovement(true, 0);
+        sample(240000, 0, 6, 2);
+        sample(241000, 3, 1, 2);
+        sample(242000, 3, 1, 2);
+        assertFalse(stats.claimMovement(12));
+        sample(244000, 4, 3, 2.003);
+        assertTrue(stats.snapshot(244500).contains("\"motionAgoMs\":3500"));
+        assertTrue(stats.claimMovement(12));
+        assertFalse(stats.claimMovement(13));
+        stats.recordAutomatic(12, true, 3000, false, 244500);
+        stats.watchMovement(false, 244500);
+        assertTrue(stats.snapshot(244500).contains("\"autoMs\":3000,"));
+        assertTrue(stats.snapshot(244500).contains("\"peak_grade\":3.0"));
+        assertFalse(stats.snapshot(244500).contains("motionAgoMs"));
+        sample(245000, 0, 8, 2.003);
+        assertFalse(stats.snapshot(245000).contains("confirmedRest"));
+        sample(246000, 0, 8, 2.003);
+        assertTrue(stats.snapshot(246000).contains("confirmedRest"));
+        sample(247000, 3, 1, 2.003);
+        assertFalse(stats.snapshot(247000).contains("confirmedRest"));
+        sample(248000, 4, 1, 2.004);
+        stats.disconnected();
+        String missing = stats.snapshot(368000);
+        assertTrue(missing.contains("expired"));
+        assertFalse(missing.contains("confirmedRest"));
+        assertTrue(missing.contains("\"autoMs\":4000,"));
+    }
+
+    @Test public void handsFreeCannotStealTimerOrCrossProfileBoundaries() {
+        stats.watchMovement(true, 0);
+        sample(100, 3, 1, 0);
+        sample(500, 3, 1, .001);
+        assertFalse(stats.claimMovement(1));
+        stats.watchMovement(false, 600);
+        assertEquals("{}", stats.snapshot(600));
+        stats.watchMovement(true, 700);
+        sample(900, 3, 2, .002);
+        assertFalse(stats.claimMovement(2));
+        stats.record(3, true, false, 1000);
+        stats.watchMovement(false, 1200);
+        stats.watchMovement(true, 1500);
+        sample(2000, 3, 1, .003);
+        assertFalse(stats.snapshot(2000).contains("autoMs"));
+        assertTrue(stats.snapshot(2000).contains("mph"));
+    }
+
+    @Test public void handsFreeNeedsStableDistanceAndConsecutiveZeroSpeed() {
+        stats.watchMovement(true, 0);
+        sample(100, 3, 1, 0);
+        sample(2100, 3, 1, .002);
+        sample(3100, 0, 1, .003);
+        sample(4100, 0, 1, .004);
+        assertFalse(stats.snapshot(4100).contains("confirmedRest"));
+        sample(5100, 0, 1, .004);
+        stats.disconnected();
+        sample(6100, 0, 1, .004);
+        assertFalse(stats.snapshot(6100).contains("confirmedRest"));
+        sample(7100, 0, 1, .004);
+        sample(8100, 0, 1, .004);
+        assertTrue(stats.snapshot(122100).contains("confirmedRest"));
+        assertTrue(stats.snapshot(122100).contains("expired"));
+        assertTrue(stats.claimMovement(14));
+        stats.record(0, false, false, 122101);
+        stats.watchMovement(true, 122102);
+        assertFalse(stats.snapshot(122102).contains("confirmedRest"));
+        assertFalse(stats.claimMovement(15));
+    }
+    @Test public void restartRestoresTotalsWithoutResumingOrBridgingTheGap() {
+        stats.recordAutomatic(9, false, 3000, true, 0);
+        stats.restoreMeasured(8, 2, 4, 1);
+        stats.restoreMeasured(9, Double.NaN, 4, 1);
+        assertFalse(stats.snapshot(100).contains("miles"));
+        stats.restoreMeasured(9, .004, 4, 1);
+        assertTrue(stats.snapshot(100).contains("\"miles\":0.004"));
+        assertTrue(stats.snapshot(100).contains("paused"));
+        assertNull(stats.current(100));
+        stats.recordAutomatic(9, true, 3000, false, 200);
+        sample(300, 3, 2, 12);
+        assertTrue(stats.snapshot(300).contains("\"miles\":0.004"));
+        sample(2300, 3, 2, 12.002);
+        assertTrue(stats.snapshot(2300).contains("\"autoMs\":5000,"));
+        assertTrue(stats.snapshot(2300).contains("\"peak_mph\":4.0"));
+    }
 }

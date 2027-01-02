@@ -31,6 +31,7 @@ export const initial = {
   groups: {} as Partial<Record<Mode, number>>,
   /** Minutes a week. */
   goal: 150,
+  handsFree: false, // Local to this tablet and profile, never synced.
   streak: "days" as "days" | "weeks",
   idleSeconds: 300,
   face: "landscape",
@@ -72,15 +73,24 @@ if (query.get("standby")) prefs.face = query.get("standby")!;
 export const ui = $state({ settings: query.get("settings") as Page | null, apps: query.has("apps"), activity: query.has("activity"), finish: query.has("finish"), standby: query.has("standby"), away: false });
 
 // ---- The workout under way. Kept, so a restart of the app does not lose it ----
-const idle = { laps: [] as number[], active: false, on: false, auto: false, mode: prefs.mode, started: 0, saved: 0, since: 0 };
+type Measured = { miles: number; speed: number; grade: number };
+function measured(stats: Readings): Measured | null {
+  if (stats.miles == null || stats.peak_mph == null || stats.peak_grade == null) return null;
+  return { miles: stats.miles, speed: stats.peak_mph, grade: stats.peak_grade };
+}
+const idle = { measured: null as Measured | null, handsFree: false, laps: [] as number[], active: false, on: false, auto: false, mode: prefs.mode, started: 0, saved: 0, since: 0 };
 export function stored<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback; } catch { return fallback; }
 }
 export const session = $state(demo ? { ...idle } : { ...idle, ...stored("session", idle) });
 // Never re-arm automatic recording after a restart. Review the last checkpoint.
 if (!demo && session.active) {
-  if (session.auto) session.on = false;
+  if (session.auto) { session.on = false; session.handsFree = false; }
   keepSession(true);
+  if (session.auto && session.measured) {
+    const { miles, speed, grade } = session.measured;
+    native.restoreMeasured?.(session.started, miles, speed, grade);
+  }
 }
 function keepSession(restored = false) {
   if (demo) return;
@@ -94,13 +104,58 @@ export function startSession(auto = false) {
   Object.assign(session, { laps: [], active: true, on: true, auto, mode: prefs.mode, started: Date.now(), saved: 0, since: Date.now() });
   keepSession();
 }
+export const detection = $state({ saved: "" });
+export const supportsDetection = !demo && isTread && !!native.watchMovement && !!native.claimMovement && !!native.recordAutomatic;
+
+// Claim the already-measured interval without starting another recorder or
+// requesting a Peloton tracking session. Use the first measured time, not the
+// time at which the profile enabled detection.
+export function claimWorkout(stats: Readings) {
+  const { motionAgoMs: age, autoMs } = stats;
+  if (session.active || !supportsDetection || !prefs.handsFree || age == null || !Number.isSafeInteger(age) ||
+      age < 0 || autoMs == null || !Number.isSafeInteger(autoMs) || autoMs < 1000) return false;
+  const started = Date.now() - age;
+  if (!native.claimMovement?.(started)) return false;
+  Object.assign(session, { laps: [], active: true, on: true, auto: true, handsFree: true,
+    mode: prefs.mode, started, measured: measured(stats), saved: autoMs, since: started });
+  keepSession();
+  return true;
+}
+
+function saveDetected(stats: Readings) {
+  if (!stats.confirmedRest || !stats.miles || stats.miles <= 0 ||
+      stats.peak_mph == null || stats.peak_grade == null || session.saved < 1000) return false;
+  // A Peloton import may already have synced while the Tread was away.
+  const overlap = history.list.some(w => w.at === session.started ||
+    (w.more?.from === "peloton" && Math.abs(w.at - session.started) < 10 * 60_000));
+  if (overlap) return false;
+  const seconds = Math.floor(session.saved / 1000);
+  const miles = Math.round(stats.miles * 1000) / 1000;
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  const laps = session.laps.map((at,i) => at - (session.laps[i-1] ?? 0));
+  const title = session.mode === "run" ? "Run" : "Walk";
+  endSession({ minutes, miles: miles || stats.miles, more: {
+    from: "hands-free", active_seconds: seconds, tread_miles: stats.miles,
+    peak_mph: stats.peak_mph, peak_grade: stats.peak_grade, partial: Number(!!stats.partial),
+    ...(laps.length ? { lap_count: laps.length, best_lap_seconds: Math.min(...laps) } : {})
+  } });
+  detection.saved = title + " saved";
+  return true;
+}
+
 export function checkAuto(stats: Readings) {
   if (!session.auto || demo) return;
   if (Number.isSafeInteger(stats.autoMs) && stats.autoMs! > session.saved) {
     session.saved = stats.autoMs!;
+    session.measured = measured(stats);
     localStorage.setItem("session", JSON.stringify(session));
   }
-  if (session.on && stats.autoState === "expired") pauseSession();
+  if (session.on && stats.autoState === "expired") {
+    const detected = session.handsFree;
+    if (detected && saveDetected(stats)) return;
+    pauseSession();
+    if (detected) ui.finish = true;
+  }
 }
 export function markLap() {
   const seconds = elapsed(new Date());
@@ -151,6 +206,7 @@ export function removeWorkout(at: number) { note("removed", `${people.current}:$
 export function switchTo(id: string) {
   people.choosing = false;
   if (id === people.current || session.active) return;
+  detection.saved = "";
   people.current = id;
   keepPeople();
   Object.assign(prefs, load());

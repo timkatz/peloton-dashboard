@@ -25,6 +25,15 @@ public final class TreadSimulator {
         // Key state belongs to this synthetic frame only. The metrics feed has no key.
         String key = "unknown";
         switch (event) {
+            case "watch" -> {
+                require(session == 0 && !running);
+                stats.watchMovement(true, time);
+            }
+            case "claim" -> {
+                require(session == 0 && stats.claimMovement(1));
+                session = 1;
+                running = true;
+            }
             case "begin", "restore", "auto" -> {
                 require(session == 0 || finished);
                 running = true;

@@ -13,12 +13,37 @@ final class TreadStats {
     private boolean running, partial, baseline;
     private double speed, grade, previous, miles, peakSpeed, peakGrade;
     private int count;
-    private boolean automatic, bar;
+    private boolean automatic, bar, watching;
+    private long firstMotion = -1, stationarySince = -1;
+    private boolean confirmedRest;
     private long activeMs, anchor = -1, lastAdvance = -1, barBase;
     private static final long AUTO_TIMEOUT = 120_000;
 
+    // The opt-in detector uses the same validated intervals as Auto record.
+    // It has no workout ID until the dashboard claims measured activity.
+    synchronized void watchMovement(boolean enabled, long now) {
+        if (session != 0 || watching == enabled) return;
+        if (!enabled) {
+            record(0, false, false, now);
+            return;
+        }
+        watching = automatic = running = true;
+        segmentStart = now;
+        last = anchor = lastAdvance = stationarySince = -1;
+        confirmedRest = false;
+    }
+
+    synchronized boolean claimMovement(long id) {
+        if (!watching || id <= 0 || activeMs < 1000 || firstMotion < 0) return false;
+        watching = false;
+        session = id;
+        return true;
+    }
+
     synchronized void record(long id, boolean on, boolean restored, long now) {
-        if (id != session) {
+        if (id != session || watching) {
+            watching = false;
+            firstMotion = -1;
             session = id;
             automatic = bar = false;
             activeMs = 0;
@@ -29,6 +54,8 @@ final class TreadStats {
         }
         boolean next = id > 0 && on;
         if (next && !running) {
+            stationarySince = -1;
+            confirmedRest = false;
             segmentStart = now;
             anchor = lastAdvance = -1;
         }
@@ -47,8 +74,21 @@ final class TreadStats {
         if (starting && restored) activeMs = Math.max(0, saved);
     }
 
+    // Restore totals only, never a live observation or a distance baseline.
+    synchronized void restoreMeasured(long id, double distance, double mph, double incline) {
+        if (id != session || id <= 0 || !automatic || running || count != 0 || activeMs <= 0
+                || !(distance > 0 && distance <= 1000) || !(mph > 0 && mph <= 20)
+                || !(incline >= 0 && incline <= 25)) return;
+        miles = distance;
+        peakSpeed = mph;
+        peakGrade = incline;
+        partial = true;
+        count = 1;
+    }
+
     private boolean expired(long now) {
-        return automatic && running && now - Math.max(segmentStart, lastAdvance) >= AUTO_TIMEOUT;
+        return automatic && running && (!watching || activeMs >= 1000)
+            && now - Math.max(segmentStart, lastAdvance) >= AUTO_TIMEOUT;
     }
 
     private String autoState(long now) {
@@ -64,7 +104,7 @@ final class TreadStats {
 
     synchronized void disconnected() {
         if (running && count > 0) partial = true;
-        anchor = last = -1;
+        stationarySince = anchor = last = -1;
     }
 
     private static double number(Object value) {
@@ -111,6 +151,10 @@ final class TreadStats {
     /** True only when the running timer accepted a current pair for display. */
     synchronized boolean accept(Reading reading, long now) {
         if (!running || expired(now) || now < segmentStart || now < last) return false;
+        if (watching && activeMs > 0 && activeMs < 1000 && now - lastAdvance >= AUTO_TIMEOUT) {
+            watchMovement(false, now);
+            watchMovement(true, now);
+        }
         if (reading == null) {
             disconnected();
             return false;
@@ -119,13 +163,17 @@ final class TreadStats {
         // estimate mileage from speed or carry the baseline across the gap.
         double priorSpeed = speed, priorGrade = grade;
         speed = reading.mph;
+        if (speed != 0) {
+            confirmedRest = false;
+            stationarySince = -1;
+        }
         grade = reading.grade;
         if (!Double.isFinite(speed) || !Double.isFinite(grade)) {
             // Display one current field, never combine it with a previous
             // observation or let it contribute to distance and peaks.
             last = now;
             baseline = false;
-            anchor = -1;
+            stationarySince = anchor = -1;
             partial = true;
             return false;
         }
@@ -140,9 +188,22 @@ final class TreadStats {
             boolean reset = last < 0 || !baseline || overdue(now) || delta < 0
                 || delta > 0.011 + 20 * gap / 3600000.0 || (anchor >= 0 && now - anchor > 60_000);
             if (!hasDistance || (reset && count > 0 && last >= 0)) partial = true;
+            // Signal loss is not a stop. Require sustained zero readings and
+            // a stable distance counter before allowing a hands-free save.
+            if (speed == 0 && hasDistance && !reset && delta == 0) {
+                if (stationarySince < 0) stationarySince = now;
+                if (now - stationarySince >= 1000) confirmedRest = true;
+            } else {
+                stationarySince = -1;
+                confirmedRest = false;
+            }
             if (!hasDistance || speed <= 0) anchor = -1;
             else if (reset || anchor < 0) anchor = now;
             else if (delta > 0 && gap > 0) {
+                if (firstMotion < 0) {
+                    firstMotion = anchor;
+                    if (watching) partial = false; // Ignore gaps before detection.
+                }
                 activeMs += now - anchor;
                 anchor = lastAdvance = now;
                 miles += delta;
@@ -215,6 +276,8 @@ final class TreadStats {
         boolean fresh = isFresh(now) && !expired(now);
         if (!automatic && count == 0 && !fresh) return "{}";
         String progress = automatic ? "\"autoMs\":" + activeMs + ",\"autoState\":\"" + autoState(now) + "\"," : "";
+        if (watching && activeMs >= 1000) progress += "\"motionAgoMs\":" + (now - firstMotion) + ",";
+        if (automatic && confirmedRest) progress += "\"confirmedRest\":true,";
         String totals = count == 0 ? "" : "\"miles\":" + miles + ",\"peak_mph\":" + peakSpeed
             + ",\"peak_grade\":" + peakGrade + ",";
         return "{" + progress + totals + "\"partial\":" + (partial || (running && !fresh))
