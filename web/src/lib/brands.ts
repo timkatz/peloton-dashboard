@@ -1,3 +1,4 @@
+import { PLEZY } from "./sites";
 import peloton from "./brands/peloton.png";
 import firefox from "./brands/firefox.png";
 import plex from "./brands/plex.png";
@@ -11,7 +12,7 @@ export type Brand = keyof typeof artwork;
 const apps = new Map<string, Brand>([
   ["com.peloton.activity", "peloton"], ["com.onepeloton.callisto", "peloton"],
   ["org.mozilla.firefox", "firefox"], ["com.netflix.mediaclient", "netflix"],
-  ["com.netflix.ninja", "netflix"], ["com.plexapp.android", "plex"],
+  ["com.netflix.ninja", "netflix"], ["com.plexapp.android", "plex"], [PLEZY, "plex"],
   ["com.spotify.music", "spotify"], ["com.spotify.tv.android", "spotify"],
   ["com.audible.application", "audible"], ["com.google.android.youtube", "youtube"],
   ["com.google.android.youtube.tv", "youtube"], ["site:spotify", "spotify"],

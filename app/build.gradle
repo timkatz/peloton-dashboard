@@ -18,8 +18,8 @@ android {
         //noinspection ExpiredTargetSdkVersion
         targetSdk 29
         buildConfigField 'String', 'KEYBOARD_HOST', '"' + keyboardHost + '"'
-        versionCode 25
-        versionName '2027.01.01.12'
+        versionCode 26
+        versionName '2027.01.01.13'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

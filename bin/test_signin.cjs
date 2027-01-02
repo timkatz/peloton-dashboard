@@ -59,6 +59,25 @@ async function test() {
     }, {key, paired});
     await tablet.goto("https://tablet.test/index.html");
     await tablet.waitForFunction(() => !!window.startKeyboard);
+    await tablet.evaluate(() => {
+      window.Native.openApp = id => window.opened = id;
+      window.Native.openSite = url => window.opened = url;
+    });
+    const plex = tablet.locator(".dock").getByRole("button", { name: "Plex", exact: true });
+    await plex.click();
+    assert.equal(await tablet.evaluate(() => window.opened), "https://app.plex.tv/desktop/");
+    await tablet.evaluate(() => {
+      window.initialApps = window.Native.apps;
+      window.Native.apps = () => JSON.stringify([...JSON.parse(window.initialApps()), {id:"com.edde746.plezy",name:"Plezy"}]);
+      window.dashAway(false);
+    });
+    await plex.click();
+    assert.equal(await tablet.evaluate(() => window.opened), "com.edde746.plezy");
+    await tablet.getByRole("button",{name:"All apps",exact:true}).click();
+    await tablet.getByRole("button",{name:"Plex Web",exact:true}).click();
+    assert.equal(await tablet.evaluate(() => window.opened), "https://app.plex.tv/desktop/");
+    await tablet.evaluate(() => { window.Native.apps = window.initialApps; window.dashAway(false); });
+    console.log("Plex dock native launch and web fallback passed.");
     await tablet.evaluate(() => { window.dashAway(true); void window.startKeyboard(1, "spotify", "accounts.spotify.com", "password"); });
     await tablet.waitForFunction(() => window.pairCode?.length === 10);
     await page.goto(companion);

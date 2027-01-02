@@ -10,7 +10,7 @@
   import { clock } from "./lib/clock.svelte";
   import Icon from "./lib/Icon.svelte";
   import "./lib/settings.css";
-  import { SITES } from "./lib/sites";
+  import { SITES, PLEZY, plexTarget } from "./lib/sites";
   import { findPlaces, prefs, refreshWeather, save, ui, WIDGETS, type WidgetId } from "./lib/store.svelte";
   import { NATURE, PATTERNS, TINTS, tintById, tintStyle } from "./lib/wallpapers";
   import { standbyFaces } from "./standby/faces";
@@ -56,7 +56,12 @@
   }
   let signing = $state("");
   $effect(() => { if (page !== "dock") signing = ""; });
-  const allApps = $derived([...Object.entries(SITES).map(([id, s]) => ({ id, name: s.name })), ...apps]);
+  // Offer only one Plex pin, while keeping any previously pinned package removable.
+  const allApps = $derived([
+    ...Object.entries(SITES).filter(([id]) => id !== "site:plex" || !prefs.dock.includes(PLEZY)
+      || prefs.dock.includes(id) || !apps.some(a => a.id === PLEZY)).map(([id, s]) => ({ id, name: s.name })),
+    ...apps.filter(a => a.id !== PLEZY || prefs.dock.includes(PLEZY)),
+  ]);
   // Scenic routes predates custom layouts and remains available on older profiles.
   let ordered = $derived(prefs.widgets.includes("trails") ? prefs.widgets : [...prefs.widgets, "trails" as const]);
   function moveWidget(i:number) {
@@ -107,8 +112,10 @@
   {:else if page === "dock"}
     {#snippet dockRow(id: string, name: string, included: boolean)}
       {const brand = $derived(brandFor(id))}
+      {const destination = $derived(plexTarget(id, apps))}
       <span class="app"><AppIcon {id} size="2.35rem" /><span class="appname">{name}
-        {#if remote}<small>{id.startsWith("site:") ? "Website" : "Tablet app"}</small>{/if}
+        {#if destination === PLEZY && id !== destination}<small>Opens Plezy</small>
+        {:else if remote}<small>{id.startsWith("site:") ? "Website" : "Tablet app"}</small>{/if}
       </span></span>
       <span class="acts">
         {#if remote && brand}
@@ -123,7 +130,7 @@
         {/if}
       </span>
       {#if remote && brand && signing === id}
-        <div class="sign-area"><SignIn {id} {brand} {name} website={id.startsWith("site:")} /></div>
+        <div class="sign-area"><SignIn id={destination} {brand} {name} website={destination.startsWith("site:")} /></div>
       {/if}
     {/snippet}
     <div class="group"><span class="label">In the dock</span>

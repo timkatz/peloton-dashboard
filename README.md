@@ -509,6 +509,12 @@ The dashboard hides the card’s content during dashboard screen sharing.
 | --- | --- |
 | ![App icons and sign-in options](docs/screenshots/dock-apps.png) | ![Pairing the keyboard for one field](docs/screenshots/companion-keyboard.png) |
 
+If you have [Plezy](https://github.com/edde746/plezy) installed, the **Plex**
+dock tile launches that third-party player. Choose **Show QR Code** in Plezy
+and approve on Plex’s site with your phone. **All apps → Plex Web** opens
+the separate web player. Tablets without Plezy keep opening Plex Web from
+the same dock position.
+
 Open **Apps & sign-in** (also under **Settings → Dock & Apps**) in the private HTTPS companion and choose
 **Sign in** beside a service. Check the label under its name. A website
 and an installed app can have separate sessions. Other Stride profiles

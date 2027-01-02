@@ -21,7 +21,7 @@
   import { audio, heart, installed, isTread, native, readings } from "./lib/native";
   import Settings from "./Settings.svelte";
   import { endView, sharing, visibleDashboard } from "./lib/view.svelte";
-  import { SITES } from "./lib/sites";
+  import { SITES, plexTarget } from "./lib/sites";
   import { checkAuto, claimWorkout, detection, supportsDetection, elapsed, history, look, markLap, pauseSession, prefs, reviewSession, save, session, startSession, ui, weather, type WidgetId } from "./lib/store.svelte";
   import { GROUPS, type Video } from "./lib/videos";
   import { tintStyle } from "./lib/wallpapers";
@@ -352,7 +352,7 @@
   <footer>
     <div class="dock glass-edge" {@attach fromAction(arrange, () => layout(docked,true))}>
       {#each docked as id (id)}<button class={{unpin:editing}} aria-label={editing ? "Unpin "+nameOf(id) : nameOf(id)} onclick={() => {
-        if (!editing) return open(id);
+        if (!editing) return open(id === "site:plex" ? plexTarget(id, installed()) : id);
         prefs.dock = prefs.dock.filter(app => app !== id);
         save();
       }}><AppIcon {id} /><span>{nameOf(id)}</span></button>{/each}
@@ -367,7 +367,7 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="library-all" onclick={(e) => { if (e.target === e.currentTarget) ui.apps = false; }}>
       {#each [...Object.keys(SITES), ...apps.map((a) => a.id)] as id (id)}
-        <button onclick={() => open(id)}><AppIcon {id} /><span>{nameOf(id)}</span></button>
+        <button onclick={() => open(id)}><AppIcon {id} /><span>{plexTarget(id, apps) !== id ? "Plex Web" : nameOf(id)}</span></button>
       {/each}
       <button class="pill close" onclick={() => (ui.apps = false)}>Close</button>
     </div>

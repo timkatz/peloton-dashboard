@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { fieldCode, sealField, validTarget, type Target } from "../../../shared/keyboard";
+  import { PLEZY } from "../lib/sites";
   import type { Brand } from "../lib/brands";
 
   let { id, brand, website, name, scanned }: { scanned?: string; id: string; brand: Brand; website: boolean; name: string } = $props();
@@ -78,7 +79,11 @@
   {#if brand === "spotify" && !scanned}
     <a href="#accounts">Connect Spotify for playback controls →</a>
   {/if}
-  {#if id === "com.netflix.mediaclient"}
+  {#if id === PLEZY}
+    <strong>Sign in with Plex on your phone</strong>
+    <p>On the Tread, open Plezy and tap <b>Show QR Code</b>. Scan it with your phone and approve on Plex’s website. Plezy will open your library.</p>
+    <small>For browser sign-in, open All apps → Plex Web on the Tread. It uses a separate session.</small>
+  {:else if id === "com.netflix.mediaclient"}
     <p>Sign in directly on the tablet. Enter your email or phone number and use the code Netflix sends you, or choose your password.</p>
   {:else if website}
     <strong>Type from this device</strong>
@@ -128,7 +133,7 @@
   {:else}
     <p>Choose <b>Sign in</b> in the {name} app on the tablet. If it shows a device code, enter it on {name}’s site. Otherwise, sign in directly in the app.</p>
   {/if}
-  {#if url && !website}
+  {#if url && !website && id !== PLEZY}
     <a href={url} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
       {brand === "firefox" ? "Pair Firefox" : "Enter a device code"}
       <span>{new URL(url).hostname.replace(/^www\./, "")} ↗</span>

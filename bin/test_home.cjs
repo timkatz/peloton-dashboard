@@ -47,6 +47,13 @@ async function test() {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await shot("small");
     await page.setViewportSize({width:1280,height:720});
+    all.settings.push({person:"*", key:"apps", at:1, value:[{id:"com.edde746.plezy",name:"Plezy"}]});
+    await page.reload();
+    await page.getByRole("button",{name:"Apps & sign-in",exact:true}).click();
+    await page.getByRole("button",{name:"Sign in to Plex",exact:true}).click();
+    await page.getByText("Show QR Code",{exact:true}).waitFor();
+    assert.equal(await page.locator(".signin input,.signin a").count(),0);
+    assert.equal(await page.getByRole("button",{name:"Add Plezy"}).count(),0);
     await page.goto("https://tablet.test/index.html?settings=look");
     await page.getByRole("button",{name:/Nature/}).click();
     await page.getByText("Painted canyon",{exact:true}).click();
