@@ -520,12 +520,26 @@ on the same tablet can use a website after you sign in.
   the Stride timer closed, open the sign-in form on the tablet. For
   Plex Web, choose email sign-in. Tap **Keyboard** on the Stride toolbar
   and tap inside an email, username or password field. You can also tap
-  the field first. Read the 10 digits at the top of the tablet and enter
+  the field first. Scan the QR code with a phone that can open the private
+  companion. Verify the companion address before typing. The scan opens
+  the field directly. Alternatively, read the 10 digits on the tablet and enter
   them under **Apps & sign-in → Sign in** beside the same website in the
   companion. The code comes from Stride on the tablet. Plex TV linking
   is separate. Check the destination domain and field type before
   typing. Choose **Send to tablet**, then tap **Insert** on the tablet.
   Each field needs a new code. Submit the form on the provider's page.
+
+To enable QR codes in a private tablet build, pass
+`-PstrideKeyboardHost=companion.example.org` to Gradle with your own trusted
+HTTPS companion hostname. Omit the scheme and path. Without this setting
+the manual code still works. Rebuild if you move to another host. Never share
+a configured APK or a scan link. The tablet creates the QR locally and the
+phone clears the one-time code from the address bar before lookup.
+
+For a code from a supported TV app, use **Connected Accounts → Have a TV
+activation code?** or scan the app’s own QR. These links require a code from
+the service. Stride’s QR pairs a single website field and cannot activate
+an installed streaming app.
 
 The keyboard accepts one field for up to 90 seconds. Leaving the page
 or changing fields cancels it. It cannot type into another app, system

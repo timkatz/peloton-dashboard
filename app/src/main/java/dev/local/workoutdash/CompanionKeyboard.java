@@ -14,6 +14,12 @@ import android.webkit.WebMessage;
 import android.webkit.WebMessagePort;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.graphics.Bitmap;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.WriterException;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -37,6 +43,7 @@ final class CompanionKeyboard {
     private long deadline;
     private LinearLayout panel;
     private TextView label, insert;
+    private ImageView qr;
 
     CompanionKeyboard(Activity activity, FrameLayout root, WebView dash) {
         this.activity = activity;
@@ -150,13 +157,36 @@ final class CompanionKeyboard {
             cancel();
             return;
         }
-        label.setText(host + "   ·   " + kind + "\nEnter this in the companion:   " + value.substring(0,5) + " " + value.substring(5));
+        String digits = value.substring(0,5) + " " + value.substring(5);
+        String title = host + "   ·   " + kind;
+        label.setText(title + "\nEnter this in the companion:   " + digits);
+        if (BuildConfig.KEYBOARD_HOST.isEmpty() || qr != null) return;
+        try {
+            Bitmap bitmap = keyboardQr(BuildConfig.KEYBOARD_HOST, site, value, dp(164));
+            qr = new ImageView(activity);
+            qr.setContentDescription("Scan to open the Stride keyboard on your phone");
+            qr.setImageBitmap(bitmap);
+            panel.addView(qr, 0, new LinearLayout.LayoutParams(bitmap.getWidth(), bitmap.getHeight()));
+            label.setText(title + "\nScan with your phone\nor enter " + digits + " in Stride");
+        } catch (WriterException ignored) { /* Keep the manual code available. */ }
+    }
+
+    static Bitmap keyboardQr(String hostname, String site, String code, int size) throws WriterException {
+        // The fragment stays out of HTTP requests. No external QR service.
+        String url = "https://" + hostname + "/#keyboard/" + site + "/" + code;
+        BitMatrix matrix = new QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, size, size);
+        int width = matrix.getWidth();
+        int[] pixels = new int[width * width];
+        for (int y = 0; y < width; y++) for (int x = 0; x < width; x++)
+            pixels[y * width + x] = matrix.get(x, y) ? Color.BLACK : Color.WHITE;
+        return Bitmap.createBitmap(pixels, width, width, Bitmap.Config.ARGB_8888);
     }
 
     void receive(int id, String value) {
         if (!ready(id) || kind == null || pending != null || value == null || value.isEmpty()
                 || value.length() > 256 || value.chars().anyMatch(Character::isISOControl)) return;
         pending = value;
+        if (qr != null) qr.setVisibility(View.GONE);
         label.setText(host + "\nInsert the " + kind + " you just sent?");
         insert.setVisibility(View.VISIBLE);
     }
@@ -208,6 +238,7 @@ final class CompanionKeyboard {
         if (channel != null) { channel.close(); channel = null; }
         if (panel != null) { root.removeView(panel); panel = null; }
         label = insert = null;
+        qr = null;
         dash.evaluateJavascript("window.stopKeyboard?.()", null);
     }
 }

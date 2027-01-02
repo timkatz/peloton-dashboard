@@ -3,7 +3,7 @@
   import { fieldCode, sealField, validTarget, type Target } from "../../../shared/keyboard";
   import type { Brand } from "../lib/brands";
 
-  let { id, brand, website, name }: { id: string; brand: Brand; website: boolean; name: string } = $props();
+  let { id, brand, website, name, scanned }: { scanned?: string; id: string; brand: Brand; website: boolean; name: string } = $props();
   // Only the provider can link a native session. A web shortcut is a separate browser.
   const links: Partial<Record<Brand, string>> = {
     spotify: "https://www.spotify.com/pair", plex: "https://plex.tv/link",
@@ -26,6 +26,7 @@
     note = message;
   }
   onMount(() => {
+    if (scanned && window.isSecureContext && window.crypto.subtle) { code = scanned; void submit(); }
     panel.scrollIntoView({ block: "nearest" });
     const clear = () => reset();
     window.addEventListener("pagehide", clear);
@@ -74,21 +75,24 @@
 </script>
 
 <div class="signin" bind:this={panel}>
-  {#if brand === "spotify"}
+  {#if brand === "spotify" && !scanned}
     <a href="#accounts">Connect Spotify for playback controls →</a>
   {/if}
   {#if id === "com.netflix.mediaclient"}
-    <p>Sign in directly on the tablet. This Android mobile app doesn’t use Netflix TV pairing.</p>
+    <p>Sign in directly on the tablet. Enter your email or phone number and use the code Netflix sends you, or choose your password.</p>
   {:else if website}
     <strong>Type from this device</strong>
     {#if !window.isSecureContext || !window.crypto.subtle}
       <p>Open the companion over HTTPS to use the keyboard.</p>
     {:else}
-      {#if !target}
+      {#if scanned && !target}
+        {#if busy}<p>Connecting to the Tread…</p>
+        {:else}<p>For another field, tap Keyboard on the Tread and scan the new QR code.</p>{/if}
+      {:else if !target}
         <ol>
           <li>On the Tread, open {name} and choose {brand === "plex" ? "the email sign-in option" : "Sign in"}.</li>
           <li>Tap <b>Keyboard</b> on the Stride toolbar, then tap inside the email or password box.</li>
-          <li>Enter the <b>10-digit Stride code</b> shown at the top of the Tread. It lasts 90 seconds.</li>
+          <li>Scan the QR code with your phone or enter the <b>10-digit Stride code</b> shown at the top of the Tread. It lasts 90 seconds.</li>
         </ol>
         <details><summary>No code?</summary>
           <p>Finish any Stride timer and check Settings → Companion on the tablet. Tap directly inside the sign-in box. If the site uses a separate window or another provider, use the on-screen keyboard instead.</p>
@@ -96,6 +100,7 @@
       {:else}
         <p>Check the address, send one field, then tap <b>Insert</b> on the Tread. Repeat with a new code for the next field.</p>
       {/if}
+      {#if !scanned || target}
       <form onsubmit={e => { e.preventDefault(); void submit(); }} autocomplete="off">
         {#if target}
           <label>{target.kind === "password" ? "Password" : "Email or username"} for {target.host}
@@ -112,6 +117,7 @@
           <button class="action" disabled={busy || !/^\d{10}$/.test(code)}>Connect</button>
         {/if}
       </form>
+      {/if}
       <div role="status">{note}</div>
       <small>Encrypted for the tablet. Stride doesn’t save what you type. Website sign-ins are shared across profiles.</small>
     {/if}

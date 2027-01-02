@@ -103,6 +103,29 @@ async function test() {
       assert.ok(!clipped, "horizontal overflow at " + width);
       await shot("service-phone-" + width);
     }
+    await tablet.evaluate(() => {
+      window.received = window.pairCode = "";
+      void window.startKeyboard(2, "plex", "app.plex.tv", "account");
+    });
+    await tablet.waitForFunction(() => window.pairCode?.length === 10);
+    const scan = companion + "/#keyboard/plex/" + await tablet.evaluate(() => window.pairCode);
+    const phone = await context.newPage();
+    phone.setDefaultTimeout(6000);
+    await phone.setViewportSize({width:320,height:700});
+    await phone.goto(scan);
+    const email = phone.getByLabel("Email or username for app.plex.tv");
+    await email.waitFor();
+    assert.equal(phone.url(), companion + "/");
+    assert.ok(await phone.evaluate(() => document.querySelector("main").scrollWidth <= innerWidth));
+    if (process.env.STRIDE_DEMO_DIR) await phone.screenshot({path:path.join(process.env.STRIDE_DEMO_DIR,"qr-phone.png")});
+    await email.fill(sample);
+    await phone.getByRole("button",{name:"Send to tablet"}).click();
+    await phone.getByText(/Tap Insert/).waitFor();
+    await tablet.waitForFunction(s => window.received === s, sample);
+    await phone.goto(scan);
+    await phone.getByText(/Couldn’t connect/).waitFor();
+    await phone.close();
+    console.log("QR field lookup, fragment removal, encrypted delivery and replay rejection passed.");
     // Run the real field closure in an isolated mock origin with a transferred message port.
     await page.goto("https://form.test/");
     const script = fs.readFileSync("app/src/main/assets/field.js", "utf8");
@@ -175,6 +198,10 @@ async function test() {
     await click("Sign in to Spotify");
     await page.getByText("Connect Spotify for playback controls", {exact:false}).click();
     await page.setViewportSize({width:375,height:812});
+    await page.getByText("Have a TV activation code?").click();
+    assert.deepEqual(await page.locator("details a.item").evaluateAll(links => links.map(a => a.href)),
+      ["https://plex.tv/link","https://www.netflix.com/tv2","https://www.hulu.com/activate","https://www.disneyplus.com/begin","https://www.hbomax.com/signin"]);
+    await page.getByText("Have a TV activation code?").click();
     const client = page.getByLabel("Public Client ID");
     await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", {value:{writeText: async text => { window.copied = text; }}}); });
     await click("Copy redirect URI");

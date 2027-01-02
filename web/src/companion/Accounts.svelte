@@ -17,6 +17,11 @@
     try { await navigator.clipboard.writeText(redirect); copied = true; }
     catch { note = "Select the redirect URI and copy it manually."; }
   }
+  const activation = [
+    ["Plex", "https://plex.tv/link"], ["Netflix", "https://www.netflix.com/tv2"],
+    ["Hulu", "https://www.hulu.com/activate"], ["Disney+", "https://www.disneyplus.com/begin"],
+    ["HBO Max", "https://www.hbomax.com/signin"]
+  ] as const;
   const controls = ["previous", "play", "pause", "next"] as const;
 
   async function run(action?: Action) {
@@ -112,7 +117,16 @@
 </div>
 <p>Anyone using this tab can control playback across Stride profiles. Disconnect before sharing. To revoke Spotify access completely, visit <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Spotify apps ↗</a>.</p>
 <div class="section"><div class="item"><span class="app"><img src={artwork.netflix} alt="" />Netflix</span><span class="value">Tablet sign-in</span></div></div>
-<p>Sign in directly in the Netflix Android mobile app. TV linking requires a code from a supported TV app.</p>
+<p>Sign in directly in the Netflix Android mobile app. Use the code Netflix sends by email or text, or enter your password.</p>
+<div class="section">
+  <details class="body">
+    <summary>Have a TV activation code?</summary>
+    <p>Use these links only when the streaming app displays its own code. If it shows a QR code, scan it directly. Stride keyboard codes only work in Stride.</p>
+    {#each activation as [service, url]}
+      <a class="item" href={url} target="_blank" rel="noopener noreferrer">{service} <span>{new URL(url).hostname.replace(/^www\./, "")} ↗</span></a>
+    {/each}
+  </details>
+</div>
 
 <style>
   img { width: 2rem; height: 2rem; border-radius: .5rem; }

@@ -1,10 +1,14 @@
 plugins { id 'com.android.application' }
+// Only a locally configured HTTPS host can receive keyboard scans.
+def keyboardHost = providers.gradleProperty('strideKeyboardHost').getOrElse('')
+if (keyboardHost && !(keyboardHost ==~ /[a-zA-Z0-9.-]{1,253}/)) throw new GradleException('Invalid keyboard host')
 dependencies {
+    implementation 'com.google.zxing:core:3.5.3'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.18.1'
 }
 android {
-    buildFeatures { aidl = true }
+    buildFeatures { aidl = true; buildConfig = true }
     namespace 'dev.local.workoutdash'
     compileSdk 35
     defaultConfig {
@@ -13,8 +17,9 @@ android {
         // Sideloaded on Android 10 Tread tablets, outside Google Play.
         //noinspection ExpiredTargetSdkVersion
         targetSdk 29
-        versionCode 24
-        versionName '2027.01.01.11'
+        buildConfigField 'String', 'KEYBOARD_HOST', '"' + keyboardHost + '"'
+        versionCode 25
+        versionName '2027.01.01.12'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
