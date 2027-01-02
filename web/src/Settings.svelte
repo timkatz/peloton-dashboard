@@ -181,7 +181,7 @@
               <p class="canvas-note"><b>Peloton announced key {reader.keyNotice.event} · {reader.keyNotice.age}s ago</b><br />Current key status is unknown. Peloton may omit announcements.</p>
             {/if}
             <p class="canvas-note">Android accessibility access lets Stride read screen text. When you opt in, it checks Just Run for speed, incline, distance and safety key announcements. The last display and key notice stay in memory for up to a minute. Neither is saved or synced.</p>
-            <p class="canvas-note">In Android, select “Stride Just Run reader”. Then choose “Read Just Run” in workout details for each session. Pausing clears both and turns reading off.</p>
+            <p class="canvas-note">In Android, select “Stride Just Run reader”. Then choose “Data sources” → “Read Just Run” in workout details for each session. Pausing clears both and turns reading off.</p>
             <button class="item" disabled={session.active} onclick={() => native.openSystem("accessibility")}>
               <span>Android accessibility settings</span><span class="value">{session.active ? "Available after Finish" : "Manage access"}</span>
             </button>

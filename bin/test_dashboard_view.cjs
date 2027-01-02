@@ -239,6 +239,8 @@ async function test() {
     await dash.locator(".sharing").click();
     await stopped();
     await dash.getByText(/Peloton announced key removal · 5s ago · Current key status unknown/).waitFor();
+    assert.equal(await dash.getByText("4 mph · 2% requested incline").count(),0);
+    await dash.getByRole("button", {name:/Data sources/}).click();
     await dash.getByText("4 mph · 2% requested incline").waitFor();
     await dash.getByText(/Speed may be a target/).waitFor();
     assert.ok(!await dash.evaluate(() => window.afferEnabled));
@@ -279,6 +281,8 @@ async function test() {
     assert.equal(await dash.evaluate(() => window.visibleBar), true);
     await button(dash, "Hide Stride stats").click();
     assert.equal(await dash.evaluate(() => window.visibleBar), false);
+    assert.equal(await dash.getByText("4 mph · 2% requested incline").count(),0);
+    await dash.getByRole("button", {name:/Data sources/}).click();
     await dash.getByText("4 mph · 2% requested incline").waitFor();
     await finish();
     await dash.getByText(/Observed peaks · 5.0 mph · 6.0% incline · Incomplete feed/).waitFor();

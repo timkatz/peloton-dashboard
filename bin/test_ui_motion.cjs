@@ -172,7 +172,16 @@ async function test() {
     await page.evaluate(() => { window.primary = { mph: 3.4, grade: 4.5, miles: .87 }; });
     await run.locator(".speed b").filter({hasText:"3.4"}).waitFor();
     assert.deepEqual((await values.allTextContents()).slice(1), ["0.87","3.4","4.5"]);
+    const sources = run.getByRole("button", { name: /Data sources/ });
+    assert.equal(await sources.getAttribute("aria-expanded"), "false");
+    assert.equal(await run.locator(".reader").count(), 0);
     await shot("gauges");
+    await sources.click();
+    await run.getByText(/Workout Services · Safety key unknown/).waitFor();
+    await run.getByText("Just Run reader off").waitFor();
+    await sources.click();
+    assert.equal(await run.locator(".reader").count(), 0);
+    await sources.click();
     await page.evaluate(() => { window.primary = {}; });
     await run.getByText(/No current readings/).waitFor();
     await run.getByText("Listen to relay").click();

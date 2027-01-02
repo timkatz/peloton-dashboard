@@ -118,6 +118,13 @@
     const timer = setInterval(() => { reader = justRunStatus(); }, 1000);
     return () => clearInterval(timer);
   });
+  let sourcesOpen = $state(false);
+  let manual = $derived(session.on && !session.auto);
+  let canShowSources = $derived(manual && (hasRelay && !sharing.active || reader.connected && (!sharing.active || reader.enabled)));
+  let optionalActive = $derived(reader.enabled || listening || requested);
+  $effect(() => {
+    if (!canShowSources || ui.finish) sourcesOpen = false;
+  });
   function toggleReader() {
     native.readJustRun(!reader.enabled);
     reader = justRunStatus();
@@ -137,6 +144,12 @@
     {/if}
     {#if native.workoutBar && session.on}
       <button class="bar" aria-pressed={bar} onclick={toggleBar}>{bar ? "Hide Stride stats" : "Show Stride stats"}</button>
+    {/if}
+    {#if canShowSources}
+      <button class="sources" aria-expanded={sourcesOpen} onclick={() => sourcesOpen = !sourcesOpen}>
+        {#if optionalActive}<i aria-label="Optional source active" role="img"></i>{/if}
+        Data sources
+      </button>
     {/if}
     <button onclick={close}>Stride</button></header>
   <div class="body">
@@ -172,7 +185,7 @@
         <button onclick={() => { if (bar) toggleBar(); useManualTimer(); }}>Use manual timer</button>
       {/if}
     </div>
-  {:else if session.on && hasRelay && !sharing.active}
+  {:else if sourcesOpen && session.on && hasRelay && !sharing.active}
     <div class="reader" aria-label="Peloton readings">
       <div>
         <strong>{live ? "Workout Services" : showPrism ? "Prism" : receiving ? "AfferFree" : forwarded ? "Peloton relay" : "No current readings"} · Safety key unknown</strong>
@@ -214,7 +227,7 @@
       <button aria-pressed={listening} disabled={relay.state === "unconfirmed" || relay.state === "unsupported"} onclick={toggleRelay}>{listening ? "Stop listening" : "Listen to relay"}</button>
     </div>
   {/if}
-  {#if !session.auto && session.on && reader.connected}
+  {#if sourcesOpen && manual && reader.connected && (!sharing.active || reader.enabled)}
     <div class="reader">
       <div>
         {#if sharing.active}
@@ -235,16 +248,34 @@
           <strong>Just Run reader off</strong>
           <span>Read displayed metrics and key announcements until you pause. Nothing is saved.</span>
         {/if}
-        {#if !sharing.active && reader.enabled && reader.keyNotice}
-          <span>Peloton announced key {reader.keyNotice.event} · {reader.keyNotice.age}s ago · Current key status unknown</span>
-        {/if}
       </div>
       {#if !sharing.active || reader.enabled}
         <button aria-pressed={reader.enabled} onclick={toggleReader}>{reader.enabled ? "Stop reading" : "Read Just Run"}</button>
       {/if}
     </div>
   {/if}
-  <p>{#if bar}Stride stats appear over Stride videos and in the return button. Peloton controls its own bar.{:else}{live && (tread.mph == null || tread.grade == null) ? "Partial reading · display only. " : ""}{session.auto ? "Experimental readings." : tread.miles != null ? "Check distance at Finish." : "Enter miles at Finish."} Timer controls only.{/if} Stride cannot verify belt motion or key status.</p>
+  {#if manual && reader.connected && reader.enabled}
+    {#if sharing.active && !sourcesOpen}
+      <p>Just Run data hidden while sharing</p>
+    {:else if !sharing.active && reader.keyNotice}
+      <p class="notice">Peloton announced key {reader.keyNotice.event} · {reader.keyNotice.age}s ago · Current key status unknown</p>
+    {/if}
+  {/if}
+  {#if !sourcesOpen && manual && !sharing.active}
+    {#if showPrism || (!live && receiving) || forwarded}
+      <p>{showPrism ? "Prism" : receiving ? "AfferFree" : "Peloton relay"} · Units unverified · Display only</p>
+    {/if}
+    {#if relay.state === "unconfirmed"}
+      <p>Stride stopped reading. Peloton did not confirm listener removal.</p>
+    {/if}
+  {/if}
+  <p>
+    {#if bar}Stride stats appear over Stride videos and in the return button. Peloton controls its own bar.
+    {:else if session.auto}Experimental readings.
+    {:else if sourcesOpen}{tread.miles != null ? "Check distance at Finish." : "Enter miles at Finish."}{/if}
+    {#if live && (tread.mph == null || tread.grade == null)}Partial reading · display only.{/if}
+    Timer controls only. Stride cannot verify belt motion or key status.
+  </p>
   <footer>
     <button onclick={pause}>{session.on ? "Pause" : "Resume"} timer</button>
     <button disabled={!session.on || seconds <= previous} onclick={lap}>Mark lap</button>
@@ -256,6 +287,10 @@
   .run {position:absolute;inset:0;isolation:isolate;z-index:3;padding:2.6vh 4vw 4vh;display:flex;flex-direction:column;overflow-y:auto;color:white;font-variant-numeric:tabular-nums;text-shadow:0 2px 10px #00152188}
   .run::before {content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#0312229e,#06172042 34%,#03141bbd 68%,#021319ed)}
   header,footer,.reader {display:flex;align-items:center;gap:.8rem}
+  .sources {display:flex;align-items:center;gap:.5rem}
+  .sources i {width:.55rem;height:.55rem;border-radius:50%;background:#83f6cf;box-shadow:0 0 0 1px #082e29}
+  .sources[aria-expanded="true"] {background:#e3fff5;color:#082e29}
+  .notice {color:#ffe5a6;font-weight:600}
   .title {margin-right:auto;font-size:1.15rem}
   .elapsed {display:inline;margin-left:.6rem;font-size:.9rem}
   .time {font-size:3rem;line-height:1.05;letter-spacing:-.04em}

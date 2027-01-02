@@ -145,6 +145,10 @@ stopped with no Peloton workout open. This resets Peloton’s metrics timer.
 Choose **Timer only** to skip the request. Auto record, restoring a timer,
 resuming and marking a lap never trigger a new request. Workout details
 still offers a manual retry.
+**Data sources** opens the optional reader and relay controls. Closing the panel
+leaves any active source running, indicated by a dot. Key announcements remain
+visible outside the panel when the reader is enabled and sharing is off.
+
 The app waits for a quiet connection and declines if already connected.
 Only fresh direct speed contributes to current pace. Distance still depends
 on Peloton’s counter. Check it at Finish.
@@ -156,7 +160,7 @@ An unconfirmed release means Peloton may still be collecting. The standalone
 path is experimental. It cannot establish belt or safety key status.
 
 On a supported Tread, Stride also listens passively for Workout Services updates. During a
-Stride walk or run, **Listen to relay** in workout details also checks
+Stride walk or run, **Data sources → Listen to relay** in workout details also checks
 Peloton’s existing System Plugin feed. Both depend on Peloton publishing
 metrics. Neither starts tracking or a Peloton workout.
 
@@ -277,7 +281,7 @@ with the example unit code.
 
 #### Optional AfferFree readings
 
-During a manual walk or run on the supported Tread, tap **Read AfferFree**
+During a manual walk or run on the supported Tread, tap **Data sources → Read AfferFree**
 in workout details. Stride checks for an already running
 [AfferFree USB service](https://github.com/doudar/AfferFree/blob/c1a44475b7da1d7d71a008ea595074c30102c9e0/docs/CLIENT.md).
 AfferFree requires exclusive access to the controller. Leave Peloton’s
@@ -323,7 +327,7 @@ This experimental feature is off by default. Android event registration was veri
 
 **Settings → Tablet → Just Run reader** shows the display and announcement events Android registered when the reader connected. Stride checks once for an older registration and can refresh its own event subscription. These indicators cannot confirm that Peloton is sending numbers or safety key notices.
 
-With access enabled, **Read Just Run** in workout details opts in for the current timer. The reader waits for Peloton's Just Run screen to open. Stride never opens or starts a Peloton workout. On return, workout details and **Settings → Tablet → Just Run reader** can show a snapshot for up to a minute. The reader needs two clearly labeled values from the same screen. If speed or incline is missing, the other can appear with distance.
+With access enabled, **Data sources → Read Just Run** in workout details opts in for the current timer. The reader waits for Peloton's Just Run screen to open. Stride never opens or starts a Peloton workout. On return, **Data sources** in workout details and **Settings → Tablet → Just Run reader** can show a snapshot for up to a minute. The reader needs two clearly labeled values from the same screen. If speed or incline is missing, the other can appear with distance.
 
 When Android provides the number and its description on the same field, Stride checks that any repeated numbers and units agree. **Settings → Tablet → Just Run reader** counts scans, readable screens, screens mentioning both labels and screens with both values. Counts reset when reading stops. Repeated scans can see the same values, so the count does not establish that the numbers are updating.
 
