@@ -8,6 +8,7 @@
   import Avatar from "../lib/Avatar.svelte";
   import Icon from "../lib/Icon.svelte";
   import Sheet from "../lib/Sheet.svelte";
+  import Accounts from "./Accounts.svelte";
   import Recording from "../Recording.svelte";
   import Personal from "../Personal.svelte";
   import PhotoCrop from "../lib/PhotoCrop.svelte";
@@ -31,6 +32,7 @@
     { id: "look", name: "Wallpaper & Glass", icon: "sparkle", color: "#5e5ce6" },
     { id: "standby", name: "Clock & Screensaver", icon: "clock", color: "#1c1c1e" },
     { id: "widgets", name: "Widgets", icon: "grid", color: "#0a84ff" },
+    { id: "accounts", name: "Connected Accounts", icon: "sync", color: "#188655" },
     { id: "dock", name: "Dock & Apps", icon: "dock", color: "#30a46c" },
     { id: "weather", name: "Weather", icon: "sun", color: "#40a8e0" },
     { id: "tablets", name: "Tablets", icon: "tablet", color: "#30b0c7" },
@@ -125,6 +127,8 @@
           <div class="section">{#each all.people as p (p.id)}<button class="item" onclick={() => open(p)}><span class="name"><Avatar person={p} size="2.5rem" />{p.name}</span><span class="value">{p.goal} min a week</span></button>{/each}
             <button class="item blue" onclick={() => open(null)}>Add a person</button></div>
         {/if}
+      {:else if section === "accounts"}
+        <Accounts />
       {:else if section === "tablets"}
         {#if code}
           <div class="code">{code.slice(0, 3)} {code.slice(3)}</div>
@@ -188,7 +192,7 @@
 
 <style>
   .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 15rem 1fr; gap: 1.5rem; }
-  aside { display: flex; flex-direction: column; gap: 0.25rem; }
+  aside { overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 0.25rem; }
   aside button { display: flex; align-items: center; gap: 0.8rem; min-height: 3.1rem; padding: 0 0.8rem; border-radius: 0.9rem; background: none; font-size: 1rem; font-weight: 500; text-align: left; white-space: nowrap; }
   aside .chosen { background: var(--accent); }
   .badge { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 0.55rem; background-image: linear-gradient(rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0)); }
@@ -218,7 +222,7 @@
   p b { color: #fff; }
   @media (max-width: 759px) {
     .split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 1rem; }
-    aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    aside { max-height: 28dvh; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     aside button { padding: 0 0.5rem; gap: 0.5rem; font-size: 0.8125rem; line-height: 1.15; min-height: 2.6rem; white-space: normal; }
     aside .badge { width: 1.7rem; height: 1.7rem; flex: none; }
   }

@@ -38,8 +38,8 @@
     return true;
   }
   function openAppsLink() {
-    if (location.hash !== "#apps" || !all?.people.length) return;
-    settings("dock");
+    if (!all || !["#apps", "#accounts"].includes(location.hash)) return;
+    settings(location.hash === "#accounts" ? "accounts" : "dock");
     history.replaceState(null, "", location.pathname + location.search);
   }
   void load().then(openAppsLink);

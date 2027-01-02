@@ -124,6 +124,68 @@ async function test() {
       return [accepted === value, denied === "", !begin("request",location.origin)];
     }, [script, sample]);
     assert.deepEqual(result, [true,true,true]);
+    await page.goto(companion + "/#apps");
+    await click("Sign in to Netflix");
+    assert.equal(await page.locator(".signin a").count(), 0);
+    await click("Sign in to Spotify");
+    await page.getByText("Connect Spotify for playback controls", {exact:false}).click();
+    await page.setViewportSize({width:375,height:812});
+    const client = page.getByLabel("Public Client ID");
+    await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", {value:{writeText: async text => { window.copied = text; }}}); });
+    await click("Copy redirect URI");
+    assert.equal(await page.evaluate(() => window.copied), companion + "/");
+    await page.waitForTimeout(400);
+    await shot("spotify-register");
+    await client.fill("a".repeat(32));
+    await shot("spotify-setup");
+    let challenge, invalid = true, exchanges = 0;
+    const commands = [];
+    await page.route("https://accounts.spotify.com/authorize**", route => {
+      const q = new URL(route.request().url()).searchParams;
+      assert.equal(q.get("redirect_uri"), companion + "/");
+      assert.equal(q.get("code_challenge_method"), "S256");
+      challenge = q.get("code_challenge");
+      const state = invalid ? "wrong" : q.get("state");
+      return route.fulfill({status:302, headers:{location:companion + "/?code=fixture&state=" + state}});
+    });
+    await page.route("https://accounts.spotify.com/api/token", route => {
+      const body = new URLSearchParams(route.request().postData());
+      assert.ok(!body.has("client_secret"));
+      if (++exchanges === 1) {
+        assert.equal(require("node:crypto").createHash("sha256").update(body.get("code_verifier")).digest("base64url"), challenge);
+        return route.fulfill({json:{access_token:"short-lived",refresh_token:"fixture-refresh",expires_in:1}});
+      }
+      assert.equal(body.get("refresh_token"),"fixture-refresh");
+      return route.fulfill({json:{access_token:"fixture-access",expires_in:3600}});
+    });
+    await page.route("https://api.spotify.com/**", route => {
+      const r = route.request();
+      assert.equal(r.headers().authorization,"Bearer fixture-access");
+      const action = new URL(r.url()).pathname.split("/").pop();
+      if (action === "currently-playing") return route.fulfill({json:{item:{name:"Demo track"},is_playing:true}});
+      commands.push([action,r.method()]);
+      return route.fulfill({status:204});
+    });
+    await click("Connect Spotify");
+    await page.getByText(/didn’t match this tab/).waitFor();
+    assert.equal(exchanges, 0);
+    invalid = false;
+    await click("Connect Spotify");
+    await page.getByText("Playing · Demo track").waitFor();
+    assert.equal(exchanges,2);
+    assert.equal(page.url(),companion + "/");
+    assert.ok(await page.evaluate(() => !JSON.stringify(localStorage).includes("fixture-") && document.documentElement.scrollWidth <= innerWidth));
+    await page.waitForTimeout(400);
+    await shot("spotify-controls");
+    for (const name of ["Next","Pause","Play","Previous"]) {
+      await page.getByRole("button",{ name: new RegExp("^"+name+"$","i") }).click();
+      await page.getByText("Playing · Demo track").waitFor();
+    }
+    assert.deepEqual(commands,[["next","POST"],["pause","PUT"],["play","PUT"],["previous","POST"]]);
+    await click("Disconnect");
+    assert.ok(await page.evaluate(() => !JSON.stringify(sessionStorage).includes("fixture-")));
+    assert.ok(!JSON.stringify(await (await fetch(companion+"/api/all")).json()).includes("fixture-"));
+    console.log("Spotify PKCE, invalid state, renewal, controls, local disconnect and Netflix mobile guidance passed.");
     assert.deepEqual(errors, []);
     console.log("Dock artwork, device links, encrypted keyboard, one-field delivery and focus loss passed.");
   } finally {

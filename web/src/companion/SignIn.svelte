@@ -3,14 +3,14 @@
   import { fieldCode, sealField, validTarget, type Target } from "../../../shared/keyboard";
   import type { Brand } from "../lib/brands";
 
-  let { brand, website, name }: { brand: Brand; website: boolean; name: string } = $props();
+  let { id, brand, website, name }: { id: string; brand: Brand; website: boolean; name: string } = $props();
   // Only the provider can link a native session. A web shortcut is a separate browser.
   const links: Partial<Record<Brand, string>> = {
     spotify: "https://www.spotify.com/pair", plex: "https://plex.tv/link",
     netflix: "https://www.netflix.com/tv2", youtube: "https://yt.be/activate",
     audible: "https://www.amazon.com/code", firefox: "https://firefox.com/pair",
   };
-  const url = $derived(links[brand]);
+  const url = $derived(id === "com.netflix.mediaclient" || (brand === "spotify" && id !== "com.spotify.tv.android") ? undefined : links[brand]);
   let panel: HTMLElement, entry: HTMLInputElement | undefined = $state();
   let code = $state(""), busy = $state(false), note = $state("");
   let target = $state.raw<Target | null>(null);
@@ -74,7 +74,12 @@
 </script>
 
 <div class="signin" bind:this={panel}>
-  {#if website}
+  {#if brand === "spotify"}
+    <a href="#accounts">Connect Spotify for playback controls →</a>
+  {/if}
+  {#if id === "com.netflix.mediaclient"}
+    <p>Sign in directly on the tablet. This Android mobile app doesn’t use Netflix TV pairing.</p>
+  {:else if website}
     <strong>Companion keyboard</strong>
     {#if !window.isSecureContext || !window.crypto.subtle}
       <p>Open the companion over HTTPS to use the keyboard.</p>

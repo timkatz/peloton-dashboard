@@ -454,6 +454,27 @@ A paired tablet adds back any workouts it still has.
 
 Tablets talk to the companion over plain http on your home network. The tablet port answers only to a pairing code or a paired tablet. Without the companion the dashboard works the same, and it catches up when the companion is back.
 
+### Connect Spotify in the companion
+
+Open **Settings → Connected Accounts** in a trusted HTTPS browser. You can do
+this away from the tablet. With Spotify Premium, Stride can show the current
+track and control playback on your active Spotify device.
+
+1. Copy the redirect URI shown under **Set up Spotify**. Register a Web API app
+   in the [Spotify developer dashboard](https://developer.spotify.com/dashboard)
+   and save that exact URI. Use an account with access to the app.
+2. Paste the public Client ID in Stride and choose **Connect Spotify**.
+   Approve access on Spotify. Never enter a client secret in Stride.
+3. Start playback in Spotify on the desired device. Use **Refresh** to check
+   what is playing. The controls act on whichever Spotify device is active.
+
+The browser remembers the public Client ID. Authorization uses PKCE and keeps
+tokens in this tab’s session storage, outside profile sync and backups.
+Anyone using that tab can use the controls, even after switching profiles.
+Disconnect before sharing, and use [Spotify apps](https://www.spotify.com/account/apps/)
+to revoke the grant. This connection does not sign in the tablet’s web player.
+Netflix’s Android mobile app still requires sign-in on the tablet.
+
 ### Sign in from a phone or computer
 
 | Dock & Apps | Companion keyboard |

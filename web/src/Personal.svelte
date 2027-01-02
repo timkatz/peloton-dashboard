@@ -123,7 +123,7 @@
         {/if}
       </span>
       {#if remote && brand && signing === id}
-        <div class="sign-area"><SignIn {brand} {name} website={id.startsWith("site:")} /></div>
+        <div class="sign-area"><SignIn {id} {brand} {name} website={id.startsWith("site:")} /></div>
       {/if}
     {/snippet}
     <div class="group"><span class="label">In the dock</span>
