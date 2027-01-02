@@ -111,7 +111,7 @@
       </div>
     </nav>
     {#if person}
-      <section class="top">
+      <section class="top scene-glass">
         <button class="tile goal" onclick={() => settings("people", person!.id)}>
           <svg viewBox="-50 -50 100 100" fill="none" stroke-width="12" stroke-linecap="round" transform="rotate(-90)"><circle r="43" stroke="rgba(255,255,255,0.22)" />{#if done}<circle r="43" stroke="#78f2c6" pathLength="100" stroke-dasharray="{Math.min(100, (done / goal) * 100)} 200" />{/if}</svg>
           <span class="big"><Count value={Math.round(done)} /></span><span class="tile-state">of {goal} min this week</span>
@@ -195,7 +195,7 @@
   .gear { flex-shrink:0; }
   @media (max-width:600px) { .manage-apps { padding:0 .8rem; font-size:.9rem; } }
   .top { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.8rem; }
-  .top .tile { text-shadow: 0 1px 4px #0004; background:linear-gradient(125deg,#ffffff21,transparent),#081d2b78;backdrop-filter:blur(20px); min-height: 8rem; gap: 0.2rem; }
+  .top .tile { --surface-tint:#081d2b60; min-height: 8rem; gap: 0.2rem; }
   .top .tile-state { color: #fffffff0; }
   .who, .add { transition: transform var(--press); }
   .who:active, .add:active { transform: scale(0.95); }

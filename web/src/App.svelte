@@ -159,7 +159,7 @@
       </div>
     {/if}
     </div>
-    <div class="status" {@attach fromAction(arrange, () => layout(chips))}>
+    <div class="status scene-glass" {@attach fromAction(arrange, () => layout(chips))}>
       {#each chips as chip (chip)}
       {#if chip === "weather"}
         <button class="chip glass-edge" onclick={() => { endView(); forecastOpen = true; }}><Icon name="sun" size="1.35rem" />{weather.temperature !== null ? weather.temperature + "° " + (weather.failed ? "Offline" : weather.condition) : "Weather"}</button>
@@ -198,7 +198,7 @@
       <button onclick={() => editing = false}>Done</button>
     </div>
   {/if}
-  <section {@attach fromAction(arrange, () => layout(cards))} class="widgets" aria-label="Workout shortcuts">
+  <section {@attach fromAction(arrange, () => layout(cards))} class="widgets scene-glass" aria-label="Workout shortcuts">
     {#each cards as id (id)}
       {#if id === "start"}
         {#if session.active}
@@ -426,15 +426,14 @@
   .time { font-weight:300; font-variant-numeric:tabular-nums; font-size: 5.55rem; letter-spacing: -.065em; line-height: 1; }
   .date { font-size: 1.17rem; margin-top: .45rem; color: #fff; }
   .clock-block { flex-shrink:0; }
-  .status .chip { max-width:12.8rem; overflow:hidden; }
+  .status .chip { --surface-tint:#061b2254; max-width:12.8rem; overflow:hidden; }
   .status { display: flex; gap: .7rem; margin-left: auto; }
-  .chip, .modes, .dock, .widgets .tile:not(.timer) {
+  .modes, .dock {
     background: linear-gradient(145deg,#ffffff2b,#ffffff06 63%,#ffffff12),#061b224d;
     border-radius: 1.95rem; backdrop-filter: blur(13px) saturate(155%);
     box-shadow: inset 0 1px 0 #ffffff50, inset 0 -1px 0 #ffffff21, 0 .7rem 1.9rem #030e1633;
   }
-  .glass-clear .widgets .tile:not(.timer) { background-color: #04192049; }
-  .glass-dark .widgets .tile:not(.timer), .glass-frosted .widgets .tile:not(.timer) { background-color:#0c202cce; }
+  .widgets .tile:not(.timer), .chip { border-radius:1.95rem; }
   .chip { display: flex; align-items:center; gap:.5rem; position:relative; height:3.4rem; padding:0 1.1rem; font-weight:600; white-space:nowrap; }
   .pulse, .fire { display:flex; color:#ff758b; }
   .fire { color: #ffb16d; }

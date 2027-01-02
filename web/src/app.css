@@ -255,6 +255,28 @@ button {
   transition: transform var(--press);
 }
 
+/* Keep text and controls opaque. The wallpaper shows through the tint,
+   with a soft reflection along the upper left and the opposite edge. */
+.glass-clear { --scene-tint: #061c2327; --scene-filter: blur(4px) saturate(135%); }
+.glass-frosted { --scene-tint: #0c202ca0; --scene-filter: blur(22px) saturate(145%); }
+.glass-dark { --scene-tint: #081925c7; --scene-filter: blur(14px) saturate(125%); }
+.scene-glass > .tile:not(.timer),
+.scene-glass > .orb,
+.scene-glass > .chip {
+  background:
+    radial-gradient(ellipse at 14% -18%, #ffffff29, transparent 54%),
+    linear-gradient(150deg, #ffffff13, #ffffff03 48%, transparent 70%, #c8f7ff1a),
+    var(--scene-tint, var(--surface-tint, #061b223b));
+  -webkit-backdrop-filter: var(--scene-filter, blur(9px) saturate(145%));
+  backdrop-filter: var(--scene-filter, blur(9px) saturate(145%));
+  box-shadow: inset 0 1px 1px #ffffff54, inset 0 -1px 1px #d6faff28,
+    inset 0 0 1.4rem #e4f7ff0d, 0 .6rem 1.6rem #02122430;
+  text-shadow: 0 1px 4px #03101b80, 0 2px 12px #03101b42;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .scene-glass { --scene-tint: #07182699; }
+}
+
 /* The rim of any pane of glass: a hairline drawn only around the edge. */
 .tile::before,
 .glass-edge::before {

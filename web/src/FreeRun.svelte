@@ -140,10 +140,10 @@
     {/if}
     <button onclick={close}>Stride</button></header>
   <div class="body">
-    <div class="stats">
+    <div class="stats scene-glass">
       <div class="heart"><span>Heart rate</span><b>{pulse.state === "live" && pulse.bpm ? pulse.bpm : "—"}</b> bpm</div>
-      <div class="orb distance"><b>{tread.miles?.toFixed(2) ?? "—"}</b><span>Observed miles</span></div>
-      <div class="orb speed">
+      <div class="orb glass-edge distance"><b>{tread.miles?.toFixed(2) ?? "—"}</b><span>Observed miles</span></div>
+      <div class="orb glass-edge speed">
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <circle cx="50" cy="50" r="46" pathLength="100" stroke="#ffffff35" stroke-dasharray="75 100"/>
           {#if live && speed != null && speed > 0}
@@ -153,7 +153,7 @@
         <b>{speed?.toFixed(1) ?? "—"}</b><span>Speed{forwarded || showPrism ? "" : " · mph"}</span>
         {#if live && speed != null}<small>0 – {Math.max(5,Math.ceil(speed/5)*5)} mph</small>{/if}
       </div>
-      <div class="orb grade"><b>{incline?.toFixed(1) ?? "—"}</b><span>Incline{forwarded || showPrism ? "" : " · %"}</span></div>
+      <div class="orb glass-edge grade"><b>{incline?.toFixed(1) ?? "—"}</b><span>Incline{forwarded || showPrism ? "" : " · %"}</span></div>
       <div class="lap"><span>Lap {session.laps.length + 1}</span>{duration(Math.max(0,seconds-previous))}</div>
       <div class="pace"><span>Current pace</span>{pace ? pace+" / mi" : "—"}</div>
       <div class="last"><span>Last lap</span>{previous ? duration(previous - (session.laps.at(-2) ?? 0)) : "—"}</div>
@@ -259,16 +259,16 @@
   .title {margin-right:auto;font-size:1.15rem}
   .elapsed {display:inline;margin-left:.6rem;font-size:.9rem}
   .time {font-size:3rem;line-height:1.05;letter-spacing:-.04em}
-  button,.reader,.orb {background:linear-gradient(145deg,#ffffff26,#ffffff08),#0c1a2640;backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px #ffffff50,0 7px 22px #04122227}
+  button,.reader {background:linear-gradient(145deg,#ffffff26,#ffffff08),#0c1a2640;backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px #ffffff50,0 7px 22px #04122227}
   button {padding:.85rem 1.35rem;border-radius:3rem;font-size:1.05rem;font-weight:600;color:white;white-space:nowrap}
   button:disabled {opacity:.52}
   button[aria-pressed="true"],.finish {background:#adf7dc;color:#082e29}
   .body {flex:1;display:grid;place-items:center;padding:.5rem 0}
   .stats {display:grid;grid-template-columns:repeat(12,1fr);width:min(72vw,128vh);align-items:center;justify-items:center;row-gap:1.4vh;text-align:center;font-size:1.5rem}
   .stats div {grid-column:span 3}
-  .stats .orb {grid-row:1;grid-column:span 4;border-radius:50%;width:min(17vw,29vh);aspect-ratio:1;display:flex;flex-direction:column;justify-content:center;background-color:#09192750}
+  .stats .orb {grid-row:1;grid-column:span 4;border-radius:50%;width:min(17vw,29vh);aspect-ratio:1;display:flex;flex-direction:column;justify-content:center;position:relative}
   .stats .grade {grid-column:1/5}
-  .stats .speed {grid-column:5/9;width:min(23vw,39vh);position:relative}
+  .stats .speed {grid-column:5/9;width:min(23vw,39vh)}
   .stats .distance {grid-column:9/13}
   .orb b {font-size:min(5vw,9vh);font-weight:350;letter-spacing:-.055em}
   .distance b {font-size:min(4.15vw,7.4vh)}
