@@ -147,7 +147,7 @@
         {#each entries.slice(-count).reverse() as w (w.at)}
           <div class="workout">
             <i style="background: {COLORS[kindOf(w)]}"></i>
-            <div><b title={nameOf(w)}>{nameOf(w)}</b>{#if workoutMetrics(w)}<span>{workoutMetrics(w)}</span>{/if}<span>{new Date(w.at).toLocaleDateString(undefined, new Date(w.at).getFullYear() === now.getFullYear() ? { weekday: "short", month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" })}</span></div>
+            <div><b title={nameOf(w)}>{nameOf(w)}</b>{#if workoutMetrics(w)}<span>{workoutMetrics(w)}</span>{/if}<span>{w.more?.from === "hands-free" ? "Hands-free · " : ""}{new Date(w.at).toLocaleDateString(undefined, new Date(w.at).getFullYear() === now.getFullYear() ? { weekday: "short", month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" })}</span></div>
             <div class="nums"><b>{w.minutes} min</b><span>{[w.miles && `${distance(w.miles)} mi`, w.bpm && `${w.bpm} BPM`].filter(Boolean).join(" · ")}</span></div>
             <button aria-label="{asked === workoutKey(w) ? 'Confirm delete' : 'Delete'} {nameOf(w)}" onblur={() => asked = ""} class:sure={asked === workoutKey(w)} onclick={() => { if (asked === workoutKey(w)) void change({ removed: [workoutKey(w)] }); else asked = workoutKey(w); }}>{#if asked === workoutKey(w)}Sure?{:else}<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>{/if}</button>
           </div>

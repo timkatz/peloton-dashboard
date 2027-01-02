@@ -356,6 +356,19 @@ async function test() {
     await finish();
     await button(dash, "Don't save").click();
     await testHandsFree(dash, page);
+    await viewer.goto(page);
+    await viewer.getByText(/^Hands-free · /).first().waitFor();
+    await button(viewer, "Settings").click();
+    await button(viewer, "Recording").click();
+    const recording = viewer.getByRole("switch", { name: "Hands-free recording" });
+    assert.equal(await recording.getAttribute("aria-checked"), "true");
+    if (process.env.STRIDE_DEMO_DIR) await viewer.screenshot({ path: path.join(process.env.STRIDE_DEMO_DIR, "recording-setting.png") });
+    await recording.click();
+    await dash.waitForFunction(() => !window.watching && JSON.parse(localStorage.dash).handsFree === false, undefined, { timeout: 18000 });
+    await recording.click();
+    await dash.waitForFunction(() => window.watching && JSON.parse(localStorage.dash).handsFree === true, undefined, { timeout: 18000 });
+    assert.ok(!await dash.evaluate(() => window.liveStarts || JSON.parse(localStorage.session).active));
+    console.log("Companion recording switch synced both ways while idle.");
     assert.deepEqual(errors, []);
     console.log("Passed viewer checks, private telemetry preview and synthetic recorder-to-history checks.");
   } finally {
@@ -409,7 +422,7 @@ async function testHandsFree(dash, page) {
   await dash.waitForTimeout(2600);
   const synced=await (await fetch(page+"/api/all")).json();
   assert.equal(synced.workouts.filter(w=>w.more?.from==="hands-free" && w.at===entry.at).length,1);
-  assert.ok(!synced.settings.some(s=>s.key==="handsFree"));
+  assert.ok(synced.settings.some(s=>s.person==="me" && s.key==="handsFree" && s.value===true));
   // A broken feed while moving must not trigger a silent save.
   await feed(frames[3]);
   await dash.waitForFunction(()=>window.autoOn);

@@ -7,6 +7,7 @@
   import Icon, { type IconName } from "./lib/Icon.svelte";
   import { bluetooth, isTablet, isTread, justRunStatus, justRunValues, justRunWaiting, native, type AppInfo, type Heart } from "./lib/native";
   import "./lib/settings.css";
+  import Recording from "./Recording.svelte";
   import Personal from "./Personal.svelte";
   import ShareDashboard from "./ShareDashboard.svelte";
   import Telemetry from "./Telemetry.svelte";
@@ -86,13 +87,7 @@
           <button class="item" disabled={session.active} onclick={() => { ui.settings = null; people.choosing = true; }}><span>Switch or add a person</span><span class="value">{session.active ? "After this workout" : `${people.list.length} on this tablet`}</span></button>
         </div>
         {#if supportsDetection}
-          <div class="section">
-            <div class="item"><span>Hands-free recording</span>
-              <button class="switch" role="switch" aria-label="Hands-free recording" aria-checked={prefs.handsFree}
-                disabled={session.active} onclick={() => set(() => prefs.handsFree = !prefs.handsFree)}></button>
-            </div>
-          </div>
-          <p>For this profile on this Tread only. Stride listens for speed, incline and distance from Peloton, even while another app is open. It saves after a measured stop and two minutes without progress. If no readings arrive, use Start walk or Start run instead.</p>
+          <Recording disabled={session.active} />
         {/if}
         <div class="group"><span class="label">Picture</span>
           <div class="section">

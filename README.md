@@ -177,7 +177,10 @@ Only synthetic tests have shown paired readings on this build.
 #### Auto record and floating stats
 
 **Settings → Profile → Hands-free recording** is off by default. Enable it
-once for the selected person on this Tread. Keep Stride open and select Walk
+on the Tread or in the companion under **Settings → Recording**. Choose the
+person first. The switch syncs to paired Treads running 2027.01.01.5 or later
+and applies to future recordings. The tablet detects movement, so you can
+close the browser after sync. Keep Stride open and select Walk
 or Run. The tile shows **Hands-free · No feed** if no fresh speed and incline
 pair is available. Stride only listens to readings already published by
 Peloton. It cannot detect a workout without an advancing distance counter.

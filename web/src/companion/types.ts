@@ -6,4 +6,4 @@ export type All = Shared & {
   backups: { last: string | null; count: number; trouble: boolean };
   peloton?: { person?: string; last: number | null; trouble: boolean };
 };
-export type Section = "people" | "look" | "standby" | "widgets" | "dock" | "weather" | "tablets" | "data";
+export type Section = "people" | "recording" | "look" | "standby" | "widgets" | "dock" | "weather" | "tablets" | "data";

@@ -8,6 +8,7 @@
   import Avatar from "../lib/Avatar.svelte";
   import Icon from "../lib/Icon.svelte";
   import Sheet from "../lib/Sheet.svelte";
+  import Recording from "../Recording.svelte";
   import Personal from "../Personal.svelte";
   import PhotoCrop from "../lib/PhotoCrop.svelte";
   import { toDataURL } from "../lib/photo";
@@ -26,6 +27,7 @@
 
   const SECTIONS = [
     { id: "people", name: "People & Goals", icon: "flame", color: "#ff7a1a" },
+    { id: "recording", name: "Recording", icon: "heart", color: "#e83856" },
     { id: "look", name: "Wallpaper & Glass", icon: "sparkle", color: "#5e5ce6" },
     { id: "standby", name: "Clock & Screensaver", icon: "clock", color: "#1c1c1e" },
     { id: "widgets", name: "Widgets", icon: "grid", color: "#0a84ff" },
@@ -139,7 +141,14 @@
       {:else if section !== "data"}
         {#if using}
           {#if all.people.length > 1}<div class="faces">{#each all.people as p (p.id)}<button aria-label={p.name} aria-pressed={p.id === person} onclick={() => onperson(p.id)}><Avatar person={p} size="2.6rem" /></button>{/each}<span class="value for">For {using.name}, on every tablet</span></div>{/if}
-          {#key using.id}<Personal page={section} {apps} remote />{/key}
+          {#key using.id}
+            {#if section === "recording"}
+              {#if all.people.length === 1}<h3>Recording for {using.name}</h3>{/if}
+              <Recording />
+            {:else}
+              <Personal page={section} {apps} remote />
+            {/if}
+          {/key}
         {:else}<p>Add a person first.</p>{/if}
       {:else}
         <div class="section">

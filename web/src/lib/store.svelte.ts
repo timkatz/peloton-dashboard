@@ -31,7 +31,7 @@ export const initial = {
   groups: {} as Partial<Record<Mode, number>>,
   /** Minutes a week. */
   goal: 150,
-  handsFree: false, // Local to this tablet and profile, never synced.
+  handsFree: false,
   streak: "days" as "days" | "weeks",
   idleSeconds: 300,
   face: "landscape",
